@@ -16,6 +16,7 @@ The bot posts:
 - every push that reports SRNs the tool just ordered by itself."""
 
 import json
+import re
 from collections import defaultdict
 from datetime import date, datetime
 
@@ -121,6 +122,7 @@ def after_label_ingest(db: Session, now: datetime, new_srn: list[dict]) -> None:
     if text:
         post(db, text)
     today = now.date()
+    warn_line_changes(db, now)
     key = f"labels:due:{today.isoformat()}"
     if is_working_day(today, holiday_set(db)) and state_get(db, key) is None:
         text = due_text(_load(db, KEY_DUE, []), today)
@@ -148,6 +150,9 @@ def answer(db: Session, term: str | None, today: date) -> str:
             lines.append(due_text(due, today) or "")
         else:
             lines.append("• Không có đơn nào đến hạn đặt tem trong 3 ngày tới.")
+        moved = line_change_text(current_line_changes(db, today))
+        if moved:
+            lines += ["", moved]
         return "\n".join(lines).strip()
     t = term.upper().replace(" ", "")
     found = [o for o in _load(db, KEY_ORDERS, []) if t in str(o.get("jo", "")).upper()]
@@ -219,6 +224,114 @@ def ingest_cartons(db: Session, payload, now: datetime) -> dict:
 
 
 def after_carton_ingest(db: Session, now: datetime, payload) -> None:
+    remember_cartons(db, now, payload.da_dat)
     text = carton_text(payload.can_dat, payload.da_dat, payload.can_xem)
     if text:
         post(db, text)
+    warn_line_changes(db, now)
+
+
+# ------------------------------------------- labels sent to an old line
+# The plan moves orders between lines every week. Labels already ordered stay
+# with the line they were ordered for, so when the plan moves an order the
+# labels are printed for / delivered to the wrong line. The ledger marks such
+# a regular-label order with "tem đặt cho line X, plan giờ ở line Y -> chuyển
+# tem" (same words from the PC tool and from n8n); carton-label SRNs are kept
+# here and compared with the plan line of their JO + colour. Each case is
+# posted to the group once, while the order has not started sewing.
+
+KEY_CARTON_HISTORY = "labels:cartons:history"
+KEY_LINE_SENT = "labels:line_change:sent"
+CARTON_HISTORY_DAYS = 60
+_MOVED = re.compile(r"tem đặt cho line\s*([0-9][0-9 ,/]*?)\s*,\s*plan giờ ở line\s*0*([0-9]+)")
+
+
+def _ln(value) -> str:
+    """'27AB' / '027' / 27 -> '27' (line number only)."""
+    m = re.match(r"\s*0*(\d+)", str(value or ""))
+    return m.group(1) if m else ""
+
+
+def remember_cartons(db: Session, now: datetime, da_dat: list[dict]) -> None:
+    if not da_dat:
+        return
+    hist = _load(db, KEY_CARTON_HISTORY, [])
+    have = {h.get("request_code") for h in hist}
+    for c in da_dat:
+        if c.get("request_code") and c["request_code"] not in have:
+            hist.append({k: c.get(k) for k in ("request_code", "line", "lpo", "jo", "color", "tu_thung", "den_thung")}
+                        | {"at": now.date().isoformat()})
+    limit = date.fromordinal(now.date().toordinal() - CARTON_HISTORY_DAYS).isoformat()
+    hist = [h for h in hist if str(h.get("at", "")) >= limit]
+    state_set(db, KEY_CARTON_HISTORY, json.dumps(hist, ensure_ascii=False), now)
+
+
+def line_changes(orders: list[dict], cartons: list[dict], today: date) -> list[dict]:
+    """Ordered labels whose line is no longer the plan line, for orders not yet sewing."""
+    plan: dict[str, list[dict]] = defaultdict(list)
+    for o in orders:
+        plan[f"{o.get('jo')}|{o.get('color')}"].append(o)
+    out = []
+    for o in orders:
+        m = _MOVED.search(o.get("can_xem") or "")
+        start = _day(o.get("start_sew"))
+        if not m or (start and start < today):
+            continue
+        old = "/".join(x for x in (_ln(t) for t in re.split(r"[ ,/]+", m.group(1))) if x)
+        out.append({"key": f"tem|{o.get('jo')}|{o.get('color')}|{old}>{_ln(o.get('line'))}", "kind": "tem thường",
+                    "jo": o.get("jo"), "color": o.get("color"), "old": old, "new": _ln(o.get("line")),
+                    "owner": o.get("nguoi_phu_trach"), "start": start, "srn": o.get("ma_srn")})
+    for c in cartons:
+        os_ = plan.get(f"{c.get('jo')}|{c.get('color')}") or []
+        lines = sorted({_ln(o.get("line")) for o in os_} - {""}, key=lambda x: int(x))
+        if not lines or not _ln(c.get("line")) or _ln(c.get("line")) in lines:
+            continue
+        starts = [d for d in (_day(o.get("start_sew")) for o in os_) if d]
+        start = min(starts) if starts else None
+        if start and start < today:
+            continue
+        new = "/".join(lines)
+        owner = next((o.get("nguoi_phu_trach") for o in os_ if o.get("nguoi_phu_trach")), None)
+        out.append({"key": f"thung|{c.get('request_code')}|{_ln(c.get('line'))}>{new}", "kind": "tem thùng",
+                    "jo": c.get("jo"), "color": c.get("color"), "old": _ln(c.get("line")), "new": new,
+                    "owner": owner, "start": start, "srn": c.get("request_code"),
+                    "thung": f"{c.get('lpo', '')} thùng {c.get('tu_thung')}–{c.get('den_thung')}"})
+    out.sort(key=lambda x: (x["start"] or date.max, x["jo"] or "", x["color"] or ""))
+    return out
+
+
+def line_change_text(items: list[dict]) -> str | None:
+    if not items:
+        return None
+    head = f"⚠️ Tem về SAI LINE - plan đã đổi line ({len(items)}). Nhờ kho chuyển tem sang line mới, hoặc sang line cũ nhận:"
+    by_owner: dict[str, list[dict]] = defaultdict(list)
+    for x in items:
+        by_owner[x["owner"] or NO_OWNER].append(x)
+    blocks = []
+    for owner, xs in sorted(by_owner.items(), key=lambda kv: (kv[0] == NO_OWNER, kv[0])):
+        lines = [f"{owner} ơi ({len(xs)}):" if owner != NO_OWNER else f"{NO_OWNER} ({len(xs)}):"]
+        for x in xs[:PER_OWNER_LIMIT * 2]:
+            what = f"{x['kind']}" + (f" {x['thung']}" if x.get("thung") else "")
+            srn = f" · {x['srn']}" if x.get("srn") else ""
+            start = f" (Start sew {dm(x['start'])})" if x.get("start") else ""
+            lines.append(f"• {x['jo']} {x['color']}: {what} đặt L{x['old']} → plan giờ L{x['new']}{start}{srn}")
+        if len(xs) > PER_OWNER_LIMIT * 2:
+            lines.append(f"… và {len(xs) - PER_OWNER_LIMIT * 2} mục nữa (tag bot \"tem\")")
+        blocks.append("\n".join(lines))
+    return head + "\n\n" + "\n\n".join(blocks)
+
+
+def current_line_changes(db: Session, today: date) -> list[dict]:
+    return line_changes(_load(db, KEY_ORDERS, []), _load(db, KEY_CARTON_HISTORY, []), today)
+
+
+def warn_line_changes(db: Session, now: datetime) -> None:
+    """Post the cases not posted before (each case once)."""
+    items = current_line_changes(db, now.date())
+    sent = set(_load(db, KEY_LINE_SENT, []))
+    new = [x for x in items if x["key"] not in sent]
+    if not new:
+        return
+    if post(db, line_change_text(new)):
+        keep = {x["key"] for x in items}                       # forget cases that are gone (sewn / fixed)
+        state_set(db, KEY_LINE_SENT, json.dumps(sorted((sent & keep) | {x["key"] for x in new}), ensure_ascii=False), now)

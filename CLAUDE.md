@@ -91,6 +91,10 @@ migration. Đơn vị = JO + màu + line; hạn đặt = Start sew − 5. Bot nh
 danh sách cần đặt theo người, và báo mỗi lần công cụ tự đặt SRN.
 `POST /api/labels/cartons` (cùng khoá X-Label-Key): n8n đẩy tem thùng CT (SRN CTN) từ pre-PKL mới trong
 thư mục `PrePKL CT - NEW` - `can_dat` / `da_dat` / `can_xem` -> bot đăng 1 tin; lưu `labels:cartons`.
+**Tem về sai line** (02/12): plan đổi line sau khi đã đặt tem -> tem vẫn về line cũ. Sau mỗi lần ingest
+(tem thường + tem thùng) bot so: đơn có `can_xem` "tem đặt cho line X, plan giờ ở line Y" và SRN tem thùng
+đã tự đặt (lưu `labels:cartons:history`, 60 ngày) có line ≠ line plan, chỉ đơn chưa vào may -> đăng
+"⚠️ Tem về SAI LINE" theo người, MỖI CA 1 LẦN (`labels:line_change:sent`); lệnh `tem` cũng liệt kê.
 
 ## Lịch tự động
 
