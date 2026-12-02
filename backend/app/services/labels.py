@@ -55,7 +55,10 @@ def ingest(db: Session, payload, now: datetime) -> dict:
     state_set(db, KEY_DUE, json.dumps(payload.due, ensure_ascii=False), now)
     state_set(db, KEY_ORDERS, json.dumps(payload.orders, ensure_ascii=False), now)
     state_set(db, "labels:received", now.isoformat(timespec="minutes"), now)
-    return {"orders": len(payload.orders), "due": len(payload.due), "new_srn": len(payload.new_srn)}
+    ctn = getattr(payload, "ctn_rows", None) or []
+    if ctn:
+        cartons_from_warehouse(db, now, ctn)
+    return {"orders": len(payload.orders), "due": len(payload.due), "new_srn": len(payload.new_srn), "ctn_srn": len(ctn)}
 
 
 # ----------------------------------------------------------------- texts
@@ -266,6 +269,34 @@ def remember_cartons(db: Session, now: datetime, da_dat: list[dict]) -> None:
     state_set(db, KEY_CARTON_HISTORY, json.dumps(hist, ensure_ascii=False), now)
 
 
+def cartons_from_warehouse(db: Session, now: datetime, rows: list[dict]) -> None:
+    """Rows of the warehouse table 'SRN CTN (tem thùng)' (one row per carton) -> one entry per
+    SRN (request_code + line + LPO + JO + colour), requested in the last CARTON_HISTORY_DAYS days.
+    This list is complete (SRNs made by n8n and by hand), so it replaces the remembered one."""
+    limit = date.fromordinal(now.date().toordinal() - CARTON_HISTORY_DAYS).isoformat()
+    groups: dict[tuple, dict] = {}
+    for r in rows:
+        day = str(r.get("request_date") or r.get("d") or "")[:10]
+        if day and day < limit:
+            continue
+        code = r.get("request_code") or r.get("c")
+        line, lpo = r.get("line") or r.get("l"), r.get("lpo")
+        jo, color = r.get("jo_no") or r.get("jo"), r.get("color") or r.get("col")
+        if not (line and jo and color):
+            continue
+        try:
+            n = int(float(r.get("carton_no") or r.get("n") or 0))
+        except (TypeError, ValueError):
+            n = 0
+        g = groups.setdefault((code, str(line), lpo, jo, color),
+                              {"request_code": code, "line": str(line), "lpo": lpo, "jo": jo, "color": color,
+                               "tu_thung": n, "den_thung": n, "at": day or now.date().isoformat()})
+        if n:
+            g["tu_thung"] = min(g["tu_thung"] or n, n)
+            g["den_thung"] = max(g["den_thung"], n)
+    state_set(db, KEY_CARTON_HISTORY, json.dumps(list(groups.values()), ensure_ascii=False), now)
+
+
 def line_changes(orders: list[dict], cartons: list[dict], today: date) -> list[dict]:
     """Ordered labels whose line is no longer the plan line, for orders not yet sewing."""
     plan: dict[str, list[dict]] = defaultdict(list)
@@ -292,7 +323,8 @@ def line_changes(orders: list[dict], cartons: list[dict], today: date) -> list[d
             continue
         new = "/".join(lines)
         owner = next((o.get("nguoi_phu_trach") for o in os_ if o.get("nguoi_phu_trach")), None)
-        out.append({"key": f"thung|{c.get('request_code')}|{_ln(c.get('line'))}>{new}", "kind": "tem thùng",
+        out.append({"key": f"thung|{c.get('request_code')}|{c.get('lpo')}|{c.get('jo')}|{c.get('color')}|{_ln(c.get('line'))}>{new}",
+                    "kind": "tem thùng",
                     "jo": c.get("jo"), "color": c.get("color"), "old": _ln(c.get("line")), "new": new,
                     "owner": owner, "start": start, "srn": c.get("request_code"),
                     "thung": f"{c.get('lpo', '')} thùng {c.get('tu_thung')}–{c.get('den_thung')}"})

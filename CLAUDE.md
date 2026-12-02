@@ -93,7 +93,7 @@ danh sách cần đặt theo người, và báo mỗi lần công cụ tự đ�
 thư mục `PrePKL CT - NEW` - `can_dat` / `da_dat` / `can_xem` -> bot đăng 1 tin; lưu `labels:cartons`.
 **Tem về sai line** (02/12): plan đổi line sau khi đã đặt tem -> tem vẫn về line cũ. Sau mỗi lần ingest
 (tem thường + tem thùng) bot so: đơn có `can_xem` "tem đặt cho line X, plan giờ ở line Y" và SRN tem thùng
-đã tự đặt (lưu `labels:cartons:history`, 60 ngày) có line ≠ line plan, chỉ đơn chưa vào may -> đăng
+của kho (n8n 9h15 gửi `ctn_rows` = bảng SRN CTN kho, kể cả đặt tay; + SRN n8n tự đặt; lưu `labels:cartons:history`, 60 ngày) có line ≠ line plan, chỉ đơn chưa vào may -> đăng
 "⚠️ Tem về SAI LINE" theo người, MỖI CA 1 LẦN (`labels:line_change:sent`); lệnh `tem` cũng liệt kê.
 
 ## Lịch tự động

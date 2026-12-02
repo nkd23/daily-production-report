@@ -21,6 +21,9 @@ class LabelIngest(BaseModel):
     due: list[dict] = Field(default_factory=list, max_length=1000)
     orders: list[dict] = Field(default_factory=list, max_length=5000)
     new_srn: list[dict] = Field(default_factory=list, max_length=500)
+    # Rows of the warehouse carton-label table (SRN CTN, made by n8n or by hand),
+    # to warn when their line is no longer the plan line.
+    ctn_rows: list[dict] = Field(default_factory=list, max_length=20000)
 
 
 class CartonIngest(BaseModel):
