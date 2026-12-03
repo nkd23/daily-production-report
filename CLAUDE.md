@@ -96,10 +96,17 @@ thư mục `PrePKL CT - NEW` - `can_dat` / `da_dat` / `can_xem` -> bot đăng 1 
 của kho (n8n 9h15 gửi `ctn_rows` = bảng SRN CTN kho, kể cả đặt tay; + SRN n8n tự đặt; lưu `labels:cartons:history`, 60 ngày) có line ≠ line plan, chỉ đơn chưa vào may -> đăng
 "⚠️ Tem về SAI LINE" theo người, MỖI CA 1 LẦN (`labels:line_change:sent`); lệnh `tem` cũng liệt kê.
 
+**Cập nhật bảng tiến độ từ MES** (03/12, `services/mes_run.py`, `POST /api/progress/mes-run`, cùng khoá
+`X-Label-Key`): n8n "Cập nhật bảng tiến độ từ MES" (7:30 hằng ngày, ngoài repo `DuAn_CongCu_Duy\TienDoN8n`)
+ghi Cut/Sew/Pack/End sew/End pack + SUB vào mọi bảng tiến độ rồi đẩy tóm tắt (`tom`, `bang`, `don_plan_chua_co`).
+Lưu `tiendo_mes:last`; CHỈ khi `tom.ghi` = true bot đăng 1 tin/lần chạy (`tiendo_mes:sent:<luc>`): số ô theo người,
+bảng lỗi, mục cần xem (5 đầu), line / đơn plan chưa có bảng. Chạy thử (ghi = false) không đăng.
+
 ## Lịch tự động
 
 | Giờ (VN) | Ở đâu | Việc |
 |---|---|---|
+| 7:30 hằng ngày | n8n "Cập nhật bảng tiến độ từ MES" | Ghi MES vào bảng tiến độ → `/api/progress/mes-run` → bot báo nhóm |
 | 9:00 hằng ngày | Máy văn phòng, lịch `DayTienDo` | Đẩy Tiến độ → bot cảnh báo sắp late |
 | 9:00 thứ 5 | `DayTienDo-CloseOrderNhap` | Bản nháp Close order → bot gửi checklist |
 | 15:00 thứ 5 | `DayTienDo-CloseOrder` | Công bố Close order |

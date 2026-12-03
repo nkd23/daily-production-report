@@ -1,6 +1,6 @@
 import secrets
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +11,8 @@ from app.deps import local_now, local_today, require_dashboard_viewer, require_f
 from app.models import ProgressNote, User, UserRole
 from app.schemas import ProgressIngest, ProgressNoteOut, ProgressNoteUpdate, ProgressNumberUpdate, ProgressResponse
 from app.services.progress import build_view, can_edit_order, ingest, set_override
+from app.routers.labels import _check_key as check_n8n_key
+from app.services.mes_run import after_mes_run
 from app.services.zalo_alerts import after_progress_ingest, run_safely
 
 router = APIRouter(prefix="/api/progress", tags=["progress"])
@@ -37,6 +39,20 @@ def ingest_progress(
     db.commit()
     run_safely(after_progress_ingest, db, now)
     return result
+
+
+@router.post("/mes-run", include_in_schema=False)
+def ingest_mes_run(
+    payload: dict = Body(...),
+    x_label_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """Called by n8n after "Cập nhật bảng tiến độ từ MES" (7:30 daily).
+    Same key as the label pushes (n8n credential "Web đặt tem key")."""
+    check_n8n_key(x_label_key)
+    now = local_now().replace(tzinfo=None)
+    run_safely(after_mes_run, db, now, payload)
+    return {"bang": len(payload.get("bang") or []), "ghi": bool((payload.get("tom") or {}).get("ghi"))}
 
 
 @router.get("", response_model=ProgressResponse)
