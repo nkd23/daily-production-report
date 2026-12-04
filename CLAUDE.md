@@ -102,11 +102,17 @@ ghi Cut/Sew/Pack/End sew/End pack + SUB vào mọi bảng tiến độ rồi đ�
 Lưu `tiendo_mes:last`; CHỈ khi `tom.ghi` = true bot đăng 1 tin/lần chạy (`tiendo_mes:sent:<luc>`): số ô theo người,
 bảng lỗi, mục cần xem (5 đầu), line / đơn plan chưa có bảng. Chạy thử (ghi = false) không đăng.
 
+**Chia đơn OS** (04/12, `services/os_assign.py`, `POST /api/progress/os-assign`, cùng khoá `X-Label-Key`): n8n
+"Chia đơn OS" (ngoài repo `DuAn_CongCu_Duy\ChiaDonOS`) bắt mail PPC "List ... OS / farming / outsource" có "@SUB.FIN",
+chia JO mới cho phòng FIN, ghi `OS 2026.xlsx`, đẩy `{tom: {ghi, mail_id, mail}, tin, giao}`. Bot đăng nguyên `tin`
+1 lần / mail (`os_chia:sent:<mail_id>`), chỉ khi `tom.ghi`; lưu `os_chia:last`.
+
 ## Lịch tự động
 
 | Giờ (VN) | Ở đâu | Việc |
 |---|---|---|
 | 7:30 hằng ngày | n8n "Cập nhật bảng tiến độ từ MES" | Ghi MES vào bảng tiến độ → `/api/progress/mes-run` → bot báo nhóm |
+| 30 phút, 7h-19h T2-T7 | n8n "Chia đơn OS" | Mail list OS của PPC → chia PIC → ghi OS 2026 → `/api/progress/os-assign` → bot báo nhóm |
 | 9:00 hằng ngày | Máy văn phòng, lịch `DayTienDo` | Đẩy Tiến độ → bot cảnh báo sắp late |
 | 9:00 thứ 5 | `DayTienDo-CloseOrderNhap` | Bản nháp Close order → bot gửi checklist |
 | 15:00 thứ 5 | `DayTienDo-CloseOrder` | Công bố Close order |
