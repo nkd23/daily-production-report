@@ -5,6 +5,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     Numeric,
@@ -426,6 +427,59 @@ class Holiday(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     day: Mapped["Date"] = mapped_column(Date, unique=True, nullable=False)
     name: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+
+
+class TrimShortage(Base):
+    """One trim Finishing reported short to PPC. Field names and rules: app.services.shortages.
+    import_key marks a row copied from the old Excel file, so importing it again skips the row."""
+
+    __tablename__ = "trim_shortages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ngay_bao: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    gio_bao: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+    line: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    jo: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    mau: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    loai: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    code: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    sl_thieu: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nguoi_bao: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    ngay_can: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    can_luon: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ngay_ph: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    gio_ph: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+    noi_dung_ph: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    ngay_ve: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    ngay_add1: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    gio_add1: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+    sl_add1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ngay_kiem: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    sl_kiem: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ngay_add2: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    gio_add2: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+    sl_add2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ngay_du: Mapped[str | None] = mapped_column(Unicode(10), nullable=True)
+    du_tay: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ghi_chu: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    import_key: Mapped[str | None] = mapped_column(Unicode(64), nullable=True)
+    created_at: Mapped[str] = mapped_column(Unicode(19), nullable=False)
+    created_by: Mapped[str] = mapped_column(Unicode(150), nullable=False)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class TrimShortageChange(Base):
+    """Who changed which field of a TrimShortage. Names, not user ids, so it survives deleted accounts."""
+
+    __tablename__ = "trim_shortage_changes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    shortage_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    changed_at: Mapped[str] = mapped_column(Unicode(19), nullable=False)
+    changed_by: Mapped[str] = mapped_column(Unicode(150), nullable=False)
+    field: Mapped[str] = mapped_column(Unicode(20), nullable=False)
+    old_value: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
+    new_value: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
 
 
 class ZaloState(Base):

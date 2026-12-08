@@ -479,7 +479,7 @@ export interface Holiday {
   name: string | null;
 }
 
-// Carton status, computed on Duy's PC and pushed as one document (backend/app/routers/cartons.py).
+// Carton status (backend/app/services/cartons.py).
 export interface CartonOrder {
   jo: string;
   line: string;
@@ -539,6 +539,8 @@ export interface CartonView {
   gui_luc: string;
   cach_tinh: string | null;
   co_so_ve: boolean;
+  /** Source files the PC could not read. */
+  loi: string[];
   don: CartonOrder[];
   dinh_muc: CartonDemand[];
   ct: {
@@ -547,4 +549,64 @@ export interface CartonView {
     thieu: CartonShort[];
     kiem_lai: { jo: string; line: string[]; pic: string[]; demand: number | null; cap: number | null }[];
   };
+}
+
+// Phụ liệu thiếu (backend/app/services/shortages.py).
+export interface TrimShortage {
+  id: number;
+  ngay_bao: string | null;
+  gio_bao: string | null;
+  line: string | null;
+  jo: string | null;
+  mau: string | null;
+  loai: string;
+  code: string | null;
+  sl_thieu: number | null;
+  nguoi_bao: string | null;
+  ngay_can: string | null;
+  can_luon: boolean;
+  ngay_ph: string | null;
+  gio_ph: string | null;
+  noi_dung_ph: string | null;
+  ngay_ve: string | null;
+  ngay_add1: string | null;
+  gio_add1: string | null;
+  sl_add1: number | null;
+  ngay_kiem: string | null;
+  sl_kiem: number | null;
+  ngay_add2: string | null;
+  gio_add2: string | null;
+  sl_add2: number | null;
+  ngay_du: string | null;
+  du_tay: boolean;
+  ghi_chu: string | null;
+  tao_luc: string;
+  tao_boi: string;
+  tu_excel: boolean;
+  con_thieu: number;
+  trang_thai: string;
+  muc: "do" | "vang" | "";
+  canh_bao: string;
+  so_ngay: number | null;
+  don_xong: boolean;
+}
+
+export interface ShortageView {
+  rows: TrimShortage[];
+  loai: string[];
+  hom_nay: string;
+  can_edit: boolean;
+}
+
+export interface ShortageOptions {
+  loai: string[];
+  don: { jo: string; line: string; mau: string[]; start: string }[];
+}
+
+export interface ShortageChange {
+  luc: string;
+  ai: string;
+  truong: string;
+  cu: string | null;
+  moi: string | null;
 }

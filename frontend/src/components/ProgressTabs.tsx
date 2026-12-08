@@ -3,18 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// "Tiến độ" holds three views under one menu item (the top menu has no room
-// for another entry): running orders, the weekly Close order list and cartons.
+// "Tiến độ" holds four views under one menu item (the top menu has no room
+// for another entry): running orders, Close order, cartons, missing trims.
 const TABS = [
   { href: "/tien-do", label: "Đơn đang chạy" },
   { href: "/tien-do/close-order", label: "Close order" },
   { href: "/tien-do/thung", label: "Thùng" },
+  { href: "/tien-do/phu-lieu", label: "Phụ liệu thiếu" },
 ];
 
 export function ProgressTabs() {
   const pathname = usePathname();
   return (
-    <div className="mb-5 flex gap-1 border-b border-border">
+    <div className="mb-5 flex overflow-x-auto sm:gap-1 overflow-y-hidden border-b border-border">
       {TABS.map((t) => {
         const active = pathname === t.href;
         return (
@@ -22,7 +23,7 @@ export function ProgressTabs() {
             key={t.href}
             href={t.href}
             aria-current={active ? "page" : undefined}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+            className={`-mb-px whitespace-nowrap border-b-2 px-1.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
               active ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"
             }`}
           >

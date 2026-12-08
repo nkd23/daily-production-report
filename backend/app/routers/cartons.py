@@ -1,21 +1,16 @@
-"""Carton status page ("Tiến độ > Thùng"), temporary until Finishing's own web server is approved.
+"""Carton status page ("Tiến độ > Thùng"), see app.services.cartons."""
 
-Duy's PC computes everything (D:/Dev/finishing-web) and pushes one JSON document; it is kept
-as is in zalo_state, so there is no table and no migration. Nothing here is edited on the web."""
-
-import json
-
-from fastapi import APIRouter, Body, Depends, Header, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import local_now, require_dashboard_viewer
+from app.deps import local_now, local_today, require_dashboard_viewer
 from app.models import User
 from app.routers.labels import _check_key
-from app.services.zalo_alerts import state_get, state_set
+from app.services import cartons, shortages
 
 router = APIRouter(prefix="/api/cartons", tags=["cartons"])
-KEY = "thung:last"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @router.post("/ingest", include_in_schema=False)
@@ -26,12 +21,22 @@ def ingest_cartons(
 ):
     """Same key as the label pushes."""
     _check_key(x_label_key)
-    now = local_now().replace(tzinfo=None)
-    state_set(db, KEY, json.dumps({**payload, "gui_luc": now.isoformat(timespec="minutes")}, ensure_ascii=False), now)
+    if not payload.get("don") or not (payload.get("file") or {}).get("jo"):
+        raise HTTPException(status_code=400, detail="Thiếu đơn hàng hoặc file thùng")
+    cartons.save(db, payload, local_now().replace(tzinfo=None))
     db.commit()
-    return {"don": len(payload.get("don") or []), "dinh_muc": len(payload.get("dinh_muc") or [])}
+    return {"don": len(payload["don"]), "thung": len(payload["file"]["jo"])}
 
 
 @router.get("")
 def get_cartons(db: Session = Depends(get_db), _: User = Depends(require_dashboard_viewer)):
-    return Response(state_get(db, KEY) or "null", media_type="application/json")
+    src, today = cartons.load(db), local_today()
+    return src and cartons.view(src, shortages.list_rows(db, today), today)
+
+
+@router.get("/ct-excel")
+def ct_excel(db: Session = Depends(get_db), _: User = Depends(require_dashboard_viewer)):
+    src = cartons.load(db)
+    if not src:
+        raise HTTPException(status_code=404, detail="Chưa có dữ liệu thùng")
+    return Response(cartons.ct_excel(cartons.ct_surplus(src, shortages.list_rows(db, local_today()))), media_type=XLSX)

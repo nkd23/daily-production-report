@@ -107,9 +107,13 @@ bảng lỗi, mục cần xem (5 đầu), line / đơn plan chưa có bảng. Ch
 chia JO mới cho phòng FIN, ghi `OS 2026.xlsx`, đẩy `{tom: {ghi, mail_id, mail}, tin, giao}`. Bot đăng nguyên `tin`
 1 lần / mail (`os_chia:sent:<mail_id>`), chỉ khi `tom.ghi`; lưu `os_chia:last`.
 
-**Thùng** (08/12, TẠM tới khi web server riêng của Finishing được duyệt; `routers/cartons.py`, trang `tien-do/thung`): máy Duy
-tính sẵn (ngoài repo: `DuAn_CongCu_Duy\WebFinishing_n8n\day_thung_web.py`) rồi đẩy `POST /api/cartons/ingest` (cùng khoá
-`X-Label-Key`); lưu nguyên JSON ở `thung:last`, chỉ xem, không migration. Mọi vai trò xem được Tiến độ đều thấy mọi line.
+**Phụ liệu thiếu** (08/12, `services/shortages.py`, trang `tien-do/phu-lieu`): thay file Excel TheoDoi_ThieuPL_PPC, cùng cột + quy tắc.
+Finishing và Manager nhập / sửa (kể cả phần PPC phản hồi, add: PPC không vào web), vai trò khác chỉ xem. Phần "Fin báo thiếu" phải đủ
+mọi ô mới sang phần sau; dòng cũ từ Excel (`import_key`) vẫn chốt "Nhận đủ" được. Xoá = ẩn, mọi lần sửa ghi `trim_shortage_changes`.
+
+**Thùng** (08/12, `services/cartons.py`, trang `tien-do/thung`): máy Duy đọc bảng tiến độ + plan + file thùng (ngoài repo:
+`DuAn_CongCu_Duy\WebFinishing_n8n\day_thung_web.py`) rồi đẩy `POST /api/cartons/ingest` (cùng khoá `X-Label-Key`), lưu nén ở
+`thung:nguon`; web tự tính đơn thiếu thùng theo dòng Phụ liệu thiếu đang mở. Mọi vai trò xem được Tiến độ đều thấy mọi line.
 
 ## Lịch tự động
 
@@ -117,6 +121,7 @@ tính sẵn (ngoài repo: `DuAn_CongCu_Duy\WebFinishing_n8n\day_thung_web.py`) r
 |---|---|---|
 | 7:30 hằng ngày | n8n "Cập nhật bảng tiến độ từ MES" | Ghi MES vào bảng tiến độ → `/api/progress/mes-run` → bot báo nhóm |
 | 30 phút, 7h-19h T2-T7 | n8n "Chia đơn OS" | Mail list OS của PPC → chia PIC → ghi OS 2026 → `/api/progress/os-assign` → bot báo nhóm |
+| 2 tiếng, 7:20-19:20 | Máy Duy, lịch `DayThungWeb` | Đẩy đơn + file thùng → `/api/cartons/ingest` |
 | 9:00 hằng ngày | Máy văn phòng, lịch `DayTienDo` | Đẩy Tiến độ → bot cảnh báo sắp late |
 | 9:00 thứ 5 | `DayTienDo-CloseOrderNhap` | Bản nháp Close order → bot gửi checklist |
 | 15:00 thứ 5 | `DayTienDo-CloseOrder` | Công bố Close order |

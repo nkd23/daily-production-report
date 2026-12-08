@@ -16,6 +16,9 @@ import type {
   ProgressQtyField,
   ProgressResponse,
   ReportHistoryEntry,
+  ShortageChange,
+  ShortageOptions,
+  ShortageView,
   User,
   UserRole,
   WeeklyResponse,
@@ -152,6 +155,21 @@ export const api = {
     request<ProgressNote>("/api/progress/notes", { method: "PUT", body: JSON.stringify(payload) }),
 
   getCartons: () => request<CartonView | null>("/api/cartons"),
+  getShortages: () => request<ShortageView>("/api/shortages"),
+  getShortageOptions: () => request<ShortageOptions>("/api/shortages/options"),
+  getShortageHistory: (id: number) => request<ShortageChange[]>(`/api/shortages/${id}/history`),
+  createShortages: (rows: object[]) => request<{ so: number }>("/api/shortages", { method: "POST", body: JSON.stringify(rows) }),
+  updateShortage: (id: number, changes: object) =>
+    request<{ doi: number }>(`/api/shortages/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  deleteShortage: (id: number) => request<void>(`/api/shortages/${id}`, { method: "DELETE" }),
+  importShortages: (file: File) =>
+    request<{ doc: number; moi: number; da_co: number }>("/api/shortages/import", {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": "application/octet-stream" },
+    }),
+  downloadShortagesExcel: () => downloadDated("/api/shortages/excel", "TheoDoi_ThieuPL"),
+  downloadCtCartonsExcel: () => downloadDated("/api/cartons/ct-excel", "ThungCT_Du"),
   listCloseOrderWeeks: () => request<CloseOrderWeek[]>("/api/close-order/weeks"),
   getCloseOrderWeek: (weekStart: string) => request<CloseOrderWeekView>(`/api/close-order?week_start=${weekStart}`),
   updateCloseOrderItem: (id: number, patch: CloseOrderPatch) =>
@@ -188,6 +206,13 @@ export const api = {
     saveBlob(await res.blob(), `BaoCaoSanLuong_${reportDate.replace(/-/g, "")}.xlsx`);
   },
 };
+
+async function downloadDated(path: string, name: string) {
+  const token = getToken();
+  const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, "Không xuất được file Excel");
+  saveBlob(await res.blob(), `${name}_${new Date().toLocaleDateString("sv-SE").replace(/-/g, "")}.xlsx`);
+}
 
 function saveBlob(blob: Blob, filename: string) {
   const url = window.URL.createObjectURL(blob);

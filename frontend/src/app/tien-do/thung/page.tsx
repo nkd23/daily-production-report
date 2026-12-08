@@ -1,12 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { Boxes, CalendarClock, PackageCheck, Search, TriangleAlert } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Boxes, CalendarClock, Download, PackageCheck, Search, TriangleAlert } from "lucide-react";
 import { RequireRole } from "@/components/RequireRole";
 import { PageShell } from "@/components/PageShell";
 import { ProgressTabs } from "@/components/ProgressTabs";
-import { Badge, Card, Input, Select, StatCard } from "@/components/ui";
+import { ReportShortage } from "@/components/ShortageForms";
+import { Badge, Button, Card, Input, Select, StatCard } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import type { CartonDemand, CartonOrder, CartonView } from "@/lib/types";
 
 const STATUS = { chua_may: "Chưa may", dang_may: "Đang may", may_xong: "May xong, đang đóng gói" };
@@ -71,7 +73,7 @@ function Heading({ title, note }: { title: string; note?: string }) {
 }
 
 /** What the carton file says about one JO (all its lines together). */
-function OrderDetail({ order, demand, onClose }: { order: CartonOrder; demand: CartonDemand[]; onClose: () => void }) {
+function OrderDetail({ order, demand, onClose, onReport }: { order: CartonOrder; demand: CartonDemand[]; onClose: () => void; onReport?: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <Card className="max-h-[85vh] w-full max-w-xl overflow-auto p-5">
@@ -103,9 +105,16 @@ function OrderDetail({ order, demand, onClose }: { order: CartonOrder; demand: C
               </tr>
             ))}
           </Table>
-          <button type="button" autoFocus onClick={onClose} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-slate-100">
-            Đóng
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" autoFocus onClick={onClose}>
+              Đóng
+            </Button>
+            {onReport ? (
+              <Button type="button" onClick={onReport}>
+                Báo thiếu thùng cho đơn này
+              </Button>
+            ) : null}
+          </div>
         </div>
       </Card>
     </div>
@@ -179,13 +188,22 @@ function CartonContent() {
   const [type, setType] = useState("Thùng");
   const [openRow, setOpenRow] = useState("");
   const [picked, setPicked] = useState<CartonOrder | null>(null);
+  const [reporting, setReporting] = useState<CartonOrder | null>(null);
+  const [exportError, setExportError] = useState("");
+  const { user } = useAuth();
+  const canReport = user?.role === "finishing" || user?.role === "sep";
 
+  const load = useCallback(
+    () =>
+      api
+        .getCartons()
+        .then(setData)
+        .catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được dữ liệu thùng")),
+    [],
+  );
   useEffect(() => {
-    api
-      .getCartons()
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được dữ liệu thùng"));
-  }, []);
+    load();
+  }, [load]);
 
   const people = useMemo(() => [...new Set((data?.dinh_muc ?? []).flatMap((d) => d.pic).concat((data?.don ?? []).map((o) => o.pic)))].filter(Boolean).sort((a, b) => a.localeCompare(b, "vi")), [data]);
 
@@ -209,6 +227,11 @@ function CartonContent() {
   return (
     <PageShell title="Tình trạng thùng" description={`${data.cap_nhat ? `Số thùng lúc ${dateTime(data.cap_nhat)}. ` : ""}Gửi lên web lúc ${dateTime(data.gui_luc)}.`}>
       <ProgressTabs />
+      {data.loi.map((l) => (
+        <p key={l} className="mb-3 text-xs text-muted">
+          {l}.
+        </p>
+      ))}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Đơn đang thiếu thùng" value={num(short.length)} sub={`${short.filter((o) => o.muc === "do").length} đơn cần xử lý ngay`} tone={short.length ? "danger" : "success"} icon={TriangleAlert} />
         <StatCard label="Vào may 14 ngày tới" value={num(soon.length)} sub="tính theo JO và line" tone="primary" icon={CalendarClock} />
@@ -287,7 +310,22 @@ function CartonContent() {
 
       {view === "ct" ? (
         <>
-          <Heading title="Tổng theo kích thùng" note="Charles Tyrwhitt dùng chung 3 kích thùng. Số dư = định mức trừ số chuyền đã lấy, kho cần đếm lại trước khi dồn." />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <Heading title="Tổng theo kích thùng" note="Charles Tyrwhitt dùng chung 3 kích thùng. Số dư = định mức trừ số chuyền đã lấy, kho cần đếm lại trước khi dồn." />
+            <span className="mb-3 flex items-center gap-3">
+              {exportError ? <span className="text-sm text-danger">{exportError}</span> : null}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setExportError("");
+                  api.downloadCtCartonsExcel().catch(() => setExportError("Không xuất được file Excel"));
+                }}
+              >
+                <Download size={14} /> Xuất Excel cho người stock thùng
+              </Button>
+            </span>
+          </div>
           <Table head={[["Kích thùng"], ["Mã chính"], ["Dư từ đơn đã pack", true], ["Số đơn còn dư", true], ["Đơn khác đang thiếu", true]]} empty="Chưa có số.">
             {ct.tong.map((t) => (
               <tr key={t.kich}>
@@ -392,7 +430,34 @@ function CartonContent() {
         </>
       ) : null}
 
-      {picked ? <OrderDetail order={picked} demand={data.dinh_muc.filter((d) => d.jo === picked.jo)} onClose={() => setPicked(null)} /> : null}
+      {picked ? (
+        <OrderDetail
+          order={picked}
+          demand={data.dinh_muc.filter((d) => d.jo === picked.jo)}
+          onClose={() => setPicked(null)}
+          onReport={
+            canReport
+              ? () => {
+                  setReporting(picked);
+                  setPicked(null);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+      {reporting ? (
+        <ReportShortage
+          jo={reporting.jo}
+          line={reporting.line}
+          mau="Chung"
+          loai="Thùng"
+          onClose={() => setReporting(null)}
+          onSaved={() => {
+            setReporting(null);
+            load();
+          }}
+        />
+      ) : null}
     </PageShell>
   );
 }
