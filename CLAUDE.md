@@ -107,6 +107,10 @@ bảng lỗi, mục cần xem (5 đầu), line / đơn plan chưa có bảng. Ch
 chia JO mới cho phòng FIN, ghi `OS 2026.xlsx`, đẩy `{tom: {ghi, mail_id, mail}, tin, giao}`. Bot đăng nguyên `tin`
 1 lần / mail (`os_chia:sent:<mail_id>`), chỉ khi `tom.ghi`; lưu `os_chia:last`.
 
+**Thùng** (08/12, TẠM tới khi web server riêng của Finishing được duyệt; `routers/cartons.py`, trang `tien-do/thung`): máy Duy
+tính sẵn (ngoài repo: `DuAn_CongCu_Duy\WebFinishing_n8n\day_thung_web.py`) rồi đẩy `POST /api/cartons/ingest` (cùng khoá
+`X-Label-Key`); lưu nguyên JSON ở `thung:last`, chỉ xem, không migration. Mọi vai trò xem được Tiến độ đều thấy mọi line.
+
 ## Lịch tự động
 
 | Giờ (VN) | Ở đâu | Việc |

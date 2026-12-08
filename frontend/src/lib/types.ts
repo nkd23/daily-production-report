@@ -478,3 +478,73 @@ export interface Holiday {
   day: string;
   name: string | null;
 }
+
+// Carton status, computed on Duy's PC and pushed as one document (backend/app/routers/cartons.py).
+export interface CartonOrder {
+  jo: string;
+  line: string;
+  buyer: string;
+  mau: string[];
+  start: string;
+  qty: number;
+  sew: number;
+  trang_thai: "chua_may" | "dang_may" | "may_xong";
+  pic: string;
+  ghi_chu: string;
+  muc: "do" | "vang" | "theo_doi" | "du" | "chua_co_so";
+  ly_do: string[];
+}
+
+export interface CartonDemand {
+  jo: string;
+  khach: string | null;
+  bpod: string;
+  tinh_trang: string | null;
+  loai: string;
+  demand: number | null;
+  cap: number | null;
+  con_can: number | null;
+  chua_dung: number | null;
+  line: string[];
+  pic: string[];
+  chi_tiet: { ma: string | null; quy_cach: string | null; demand: number | null; cap: number | null; con_can: number | null }[];
+}
+
+export interface CartonSurplus {
+  jo: string;
+  bpod: string;
+  line: string[];
+  pic: string[];
+  kich: Record<string, number>;
+  tong: number;
+  kiem: string;
+}
+
+export interface CartonShort {
+  id: number;
+  jo: string | null;
+  line: string | null;
+  ngay_bao: string | null;
+  ghi_chu: string | null;
+  kich: string | null;
+  sl: number;
+  cua_minh: number;
+  chua_co: number;
+  lay: { jo: string; line: string[]; ma: string; sl: number; khac_ma: boolean }[];
+}
+
+export interface CartonView {
+  hom_nay: string;
+  cap_nhat: string | null;
+  gui_luc: string;
+  cach_tinh: string | null;
+  co_so_ve: boolean;
+  don: CartonOrder[];
+  dinh_muc: CartonDemand[];
+  ct: {
+    tong: { kich: string; ma: string; du: number; so_don: number; thieu: number }[];
+    du: CartonSurplus[];
+    thieu: CartonShort[];
+    kiem_lai: { jo: string; line: string[]; pic: string[]; demand: number | null; cap: number | null }[];
+  };
+}

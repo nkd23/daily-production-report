@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// "Tiến độ" holds two views under one menu item (the top menu has no room
-// for another entry): running orders and the weekly Close order list.
+// "Tiến độ" holds three views under one menu item (the top menu has no room
+// for another entry): running orders, the weekly Close order list and cartons.
 const TABS = [
   { href: "/tien-do", label: "Đơn đang chạy" },
   { href: "/tien-do/close-order", label: "Close order" },
+  { href: "/tien-do/thung", label: "Thùng" },
 ];
 
 export function ProgressTabs() {

@@ -1,4 +1,5 @@
 import type {
+  CartonView,
   CloseOrderItem,
   CloseOrderWeek,
   CloseOrderWeekView,
@@ -150,6 +151,7 @@ export const api = {
   updateProgressNote: (payload: ProgressNoteUpdate) =>
     request<ProgressNote>("/api/progress/notes", { method: "PUT", body: JSON.stringify(payload) }),
 
+  getCartons: () => request<CartonView | null>("/api/cartons"),
   listCloseOrderWeeks: () => request<CloseOrderWeek[]>("/api/close-order/weeks"),
   getCloseOrderWeek: (weekStart: string) => request<CloseOrderWeekView>(`/api/close-order?week_start=${weekStart}`),
   updateCloseOrderItem: (id: number, patch: CloseOrderPatch) =>
