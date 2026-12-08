@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.deps import local_now
-from app.services.labels import after_carton_ingest, after_label_ingest, ingest, ingest_cartons
+from app.services.labels import after_carton_ingest, after_label_ingest, after_muji_ingest, ingest, ingest_cartons, ingest_muji
 from app.services.zalo_alerts import run_safely
 
 router = APIRouter(prefix="/api/labels", tags=["labels"])
@@ -55,6 +55,21 @@ def ingest_labels(
     result = ingest(db, payload, now)
     db.commit()
     run_safely(after_label_ingest, db, now, payload.new_srn)
+    return result
+
+
+@router.post("/muji", include_in_schema=False)
+def ingest_muji_labels(
+    payload: LabelIngest,
+    x_label_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """Called by the n8n workflow that orders MUJI labels, after each run."""
+    _check_key(x_label_key)
+    now = local_now().replace(tzinfo=None)
+    result = ingest_muji(db, payload, now)
+    db.commit()
+    run_safely(after_muji_ingest, db, now, payload.new_srn)
     return result
 
 

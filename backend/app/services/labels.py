@@ -13,7 +13,10 @@ Nothing is stored in new tables: the latest push is kept as JSON in zalo_state
 The bot posts:
 - once a working day, the orders whose label deadline is past / today / within
   3 days and still not ordered, grouped by the person keeping the order;
-- every push that reports SRNs the tool just ordered by itself."""
+- every push that reports SRNs the tool just ordered by itself.
+
+MUJI has its own n8n run and keys (labels:muji:*): same posts, but "due" holds only
+what n8n could not order by itself, with the reason in can_xem."""
 
 import json
 import re
@@ -28,6 +31,8 @@ from app.services.zalo_alerts import dm, is_working_day, post, short_line, state
 KEY_SUMMARY = "labels:summary"
 KEY_DUE = "labels:due"
 KEY_ORDERS = "labels:orders"
+KEY_MUJI = "labels:muji:orders"
+KEY_MUJI_DUE = "labels:muji:due"
 PER_OWNER_LIMIT = 8
 NO_OWNER = "Chưa rõ người phụ trách"
 LEVEL_ORDER = {"QUÁ HẠN": 0, "HÔM NAY": 1, "SẮP HẠN": 2}
@@ -106,15 +111,34 @@ def due_text(due: list[dict], today: date) -> str | None:
     return "\n".join(head) + "\n\n" + "\n\n".join(blocks) + "\n\n" + tail
 
 
-def new_srn_text(new_srn: list[dict]) -> str | None:
+def muji_due_text(due: list[dict], today: date) -> str | None:
+    if not due:
+        return None
+    by_owner: dict[str, list[dict]] = defaultdict(list)
+    for o in due:
+        by_owner[o.get("nguoi_phu_trach") or NO_OWNER].append(o)
+    blocks = [f"⚠️ Tem MUJI cần xem ({dm(today)}): {len(due)} mục chưa tự đặt được"]
+    for owner, items in sorted(by_owner.items(), key=lambda kv: (kv[0] == NO_OWNER, kv[0])):
+        items.sort(key=lambda o: o.get("start_sew") or "")
+        lines = [f"{owner} ơi ({len(items)}):" if owner != NO_OWNER else f"{NO_OWNER} ({len(items)}):"]
+        for o in items[:PER_OWNER_LIMIT]:
+            head = f"{_order_label(o)}, Start sew {dm(_day(o.get('start_sew')))}: " if o.get("jo") else ""
+            lines.append(f"• {head}{str(o.get('can_xem') or '')[:200]}")
+        if len(items) > PER_OWNER_LIMIT:
+            lines.append(f"… và {len(items) - PER_OWNER_LIMIT} mục nữa")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def new_srn_text(new_srn: list[dict], kind: str = "in tem", limit: int = 30) -> str | None:
     if not new_srn:
         return None
-    lines = [f"✅ Đã tự đặt {len(new_srn)} SRN in tem (kho in sau 2 ngày):"]
-    for s in new_srn[:30]:
+    lines = [f"✅ Đã tự đặt {len(new_srn)} SRN {kind} (kho in sau 2 ngày):"]
+    for s in new_srn[:limit]:
         rows = f", {s['so_dong']} dòng" if s.get("so_dong") else ""
         lines.append(f"• {_order_label(s)} → {s.get('request_code', '?')}{rows}")
-    if len(new_srn) > 30:
-        lines.append(f"… và {len(new_srn) - 30} SRN nữa")
+    if len(new_srn) > limit:
+        lines.append(f"… và {len(new_srn) - limit} SRN nữa")
     return "\n".join(lines)
 
 
@@ -129,6 +153,26 @@ def after_label_ingest(db: Session, now: datetime, new_srn: list[dict]) -> None:
     key = f"labels:due:{today.isoformat()}"
     if is_working_day(today, holiday_set(db)) and state_get(db, key) is None:
         text = due_text(_load(db, KEY_DUE, []), today)
+        if text:
+            post(db, text)
+        state_set(db, key, "sent" if text else "none", now)
+
+
+def ingest_muji(db: Session, payload, now: datetime) -> dict:
+    state_set(db, KEY_MUJI, json.dumps(payload.orders, ensure_ascii=False), now)
+    state_set(db, KEY_MUJI_DUE, json.dumps(payload.due, ensure_ascii=False), now)
+    return {"orders": len(payload.orders), "due": len(payload.due), "new_srn": len(payload.new_srn)}
+
+
+def after_muji_ingest(db: Session, now: datetime, new_srn: list[dict]) -> None:
+    text = new_srn_text(new_srn, "tem MUJI", limit=60)
+    if text:
+        post(db, text)
+    today = now.date()
+    warn_line_changes(db, now)
+    key = f"labels:muji:due:{today.isoformat()}"
+    if is_working_day(today, holiday_set(db)) and state_get(db, key) is None:
+        text = muji_due_text(_load(db, KEY_MUJI_DUE, []), today)
         if text:
             post(db, text)
         state_set(db, key, "sent" if text else "none", now)
@@ -153,12 +197,15 @@ def answer(db: Session, term: str | None, today: date) -> str:
             lines.append(due_text(due, today) or "")
         else:
             lines.append("• Không có đơn nào đến hạn đặt tem trong 3 ngày tới.")
+        muji = muji_due_text(_load(db, KEY_MUJI_DUE, []), today)
+        if muji:
+            lines += ["", muji]
         moved = line_change_text(current_line_changes(db, today))
         if moved:
             lines += ["", moved]
         return "\n".join(lines).strip()
     t = term.upper().replace(" ", "")
-    found = [o for o in _load(db, KEY_ORDERS, []) if t in str(o.get("jo", "")).upper()]
+    found = [o for o in _load(db, KEY_ORDERS, []) + _load(db, KEY_MUJI, []) if t in str(o.get("jo", "")).upper()]
     if not found:
         return f"Không thấy JO \"{term}\" trong sổ đặt tem (chỉ có đơn ở line số trong plan tuần)."
     out = []
@@ -354,7 +401,7 @@ def line_change_text(items: list[dict]) -> str | None:
 
 
 def current_line_changes(db: Session, today: date) -> list[dict]:
-    return line_changes(_load(db, KEY_ORDERS, []), _load(db, KEY_CARTON_HISTORY, []), today)
+    return line_changes(_load(db, KEY_ORDERS, []) + _load(db, KEY_MUJI, []), _load(db, KEY_CARTON_HISTORY, []), today)
 
 
 def warn_line_changes(db: Session, now: datetime) -> None:

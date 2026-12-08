@@ -91,6 +91,8 @@ migration. Đơn vị = JO + màu + line; hạn đặt = Start sew − 5. Bot nh
 danh sách cần đặt theo người, và báo mỗi lần công cụ tự đặt SRN.
 `POST /api/labels/cartons` (cùng khoá X-Label-Key): n8n đẩy tem thùng CT (SRN CTN) từ pre-PKL mới trong
 thư mục `PrePKL CT - NEW` - `can_dat` / `da_dat` / `can_xem` -> bot đăng 1 tin; lưu `labels:cartons`.
+`POST /api/labels/muji` (cùng khoá, 08/12): n8n 9h30 đặt tem MUJI rồi đẩy `new_srn` / `due` (chỉ mục không tự đặt được, lý do ở `can_xem`) / `orders`;
+lưu `labels:muji:*`, bot đăng SRN vừa đặt mỗi lần, mục cần xem 1 lần/ngày, lệnh `tem` gồm cả MUJI.
 **Tem về sai line** (02/12): plan đổi line sau khi đã đặt tem -> tem vẫn về line cũ. Sau mỗi lần ingest
 (tem thường + tem thùng) bot so: đơn có `can_xem` "tem đặt cho line X, plan giờ ở line Y" và SRN tem thùng
 của kho (n8n 9h15 gửi `ctn_rows` = bảng SRN CTN kho, kể cả đặt tay; + SRN n8n tự đặt; lưu `labels:cartons:history`, 60 ngày) có line ≠ line plan, chỉ đơn chưa vào may -> đăng
