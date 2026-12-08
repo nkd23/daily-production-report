@@ -56,7 +56,7 @@ def _n(v) -> str:
 
 
 def level(o: dict, cartons: list[dict], reported: list[dict], today: date) -> dict:
-    """do / vang / theo_doi (short), du (enough), chua_co_so (no arrival figure).
+    """do / vang / theo_doi (short), du (nobody reported a shortage: Duy 08/12, an order missing from the carton file counts as enough).
 
     "Đã cấp" in the carton file is what the line has drawn, NOT what has arrived, so it never counts as a shortage."""
     why, due = [], []
@@ -69,8 +69,7 @@ def level(o: dict, cartons: list[dict], reported: list[dict], today: date) -> di
             why.append(f"Fin báo thiếu {p['loai'].lower()} {p['code'] or '(chưa ghi mã)'}: còn {_n(p['con_thieu'])}")
             due.append(p["ngay_ve"])
     if not why:
-        known = any(t["loai"] == "Thùng" for t in cartons) and all(t["da_ve"] is not None for t in cartons)
-        return {"muc": "du" if known else "chua_co_so", "ly_do": []}
+        return {"muc": "du", "ly_do": []}
     days = (date.fromisoformat(o["start"]) - today).days
     late = [v for v in due if v and v > o["start"]] if o["trang_thai"] == "chua_may" else []
     if late:

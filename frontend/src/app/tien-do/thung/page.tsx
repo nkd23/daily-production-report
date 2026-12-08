@@ -12,14 +12,13 @@ import { useAuth } from "@/lib/auth-context";
 import type { CartonDemand, CartonOrder, CartonView } from "@/lib/types";
 
 const STATUS = { chua_may: "Chưa may", dang_may: "Đang may", may_xong: "May xong, đang đóng gói" };
-const LEVEL = { do: "Thiếu, gấp", vang: "Thiếu, sắp vào may", theo_doi: "Thiếu, còn thời gian", du: "Đủ thùng", chua_co_so: "Chưa có số thùng về" };
-const TONE = { do: "danger", vang: "warning", theo_doi: "warning", du: "success", chua_co_so: "default" } as const;
+const LEVEL = { do: "Thiếu, gấp", vang: "Thiếu, sắp vào may", theo_doi: "Thiếu, còn thời gian", du: "Đủ thùng" };
+const TONE = { do: "danger", vang: "warning", theo_doi: "warning", du: "success" } as const;
 const CHIP = {
   do: "border-danger bg-danger-soft text-danger",
   vang: "border-warning bg-warning-soft text-warning",
   theo_doi: "border-warning bg-warning-soft text-warning",
   du: "border-success bg-success-soft text-success",
-  chua_co_so: "border-border bg-surface-muted text-foreground",
 };
 const SHORT = ["do", "vang", "theo_doi"];
 const VIEWS = [
@@ -295,7 +294,7 @@ function CartonContent() {
             ))}
           </Table>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <Heading title="Lịch vào may" note="Đỏ: thiếu, gấp. Vàng: thiếu, còn thời gian. Xanh: đủ thùng. Xám: chưa có số thùng về. Bấm vào đơn để xem chi tiết." />
+            <Heading title="Lịch vào may" note="Đỏ: thiếu, gấp. Vàng: thiếu, còn thời gian. Xanh: đủ thùng (Fin không báo thiếu). Bấm vào đơn để xem chi tiết." />
             <span className="mb-3 inline-flex overflow-hidden rounded-lg border border-border text-xs" role="group" aria-label="Số ngày">
               {[7, 14].map((n) => (
                 <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)} className={`px-3 py-1.5 font-medium ${days === n ? "bg-primary-soft text-primary" : "bg-surface text-muted hover:bg-surface-muted"}`}>

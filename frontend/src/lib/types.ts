@@ -491,7 +491,7 @@ export interface CartonOrder {
   trang_thai: "chua_may" | "dang_may" | "may_xong";
   pic: string;
   ghi_chu: string;
-  muc: "do" | "vang" | "theo_doi" | "du" | "chua_co_so";
+  muc: "do" | "vang" | "theo_doi" | "du";
   ly_do: string[];
 }
 
