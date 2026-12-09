@@ -26,13 +26,13 @@ const NUM = "text-right tabular-nums";
 const TH = "whitespace-nowrap px-2 py-2 text-xs font-medium text-muted";
 
 function ItemTable({ rows, withJo }: { rows: TrimAssignRow[]; withJo?: boolean }) {
-  const head = [...(withJo ? ["Line", "JO"] : []), "Nhóm", "Mã PL", "Mô tả", "ĐVT", "Đã gán", "Đã cấp", "Tồn của mã", "Mới add"];
+  const head = [...(withJo ? ["Line", "JO"] : []), "Nhóm", "Mã PL", "Mô tả", "ĐVT", "Đã gán", "allocated_qty", "Tồn của mã", "Mới add"];
   return (
     <table className="w-full text-sm">
       <thead className="bg-surface-muted">
         <tr>
           {head.map((t) => (
-            <th key={t} className={`${TH} ${["Đã gán", "Đã cấp", "Tồn của mã", "Mới add"].includes(t) ? "text-right" : "text-left"}`}>
+            <th key={t} className={`${TH} ${["Đã gán", "allocated_qty", "Tồn của mã", "Mới add"].includes(t) ? "text-right" : "text-left"}`}>
               {t}
             </th>
           ))}
