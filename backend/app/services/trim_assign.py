@@ -3,7 +3,8 @@
 n8n reads the warehouse API (SM_ASSIGN, read only) every 2 hours for the JOs whose start sew is
 45 days back to 21 days ahead, and pushes one compact document, kept (compressed) in zalo_state under KEY:
   luc : when n8n read it (local time text)        plan: the weekly plan file it took the JOs from
-  jo  : [[jo, line, start, buyer, colours of the JO in the plan], ...] (the API has no colour: an item is assigned to the whole JO)
+  jo  : [[jo, line, start, buyer, colours, status, source], ...] (the API has no colour: an item is assigned to the whole JO)
+        source "bang" = line / colour / start / status from the bảng tiến độ (running_orders below), "plan" = weekly plan only
   ma  : {item_code: [category, description, uom, on hand qty of the item (all JOs)]}
   gan : [[index into jo, item_code, assigned_type, assigned, allocated, last increase, date of it], ...]
 The API only lists items that still have stock, so "not assigned" may also mean "already issued".
@@ -21,6 +22,8 @@ from app.services.zalo_alerts import state_get, state_set
 
 KEY = "plgan:nguon"
 NEW_DAYS = 3  # "Mới add" list: increases seen in the last 3 days
+BACK_DAYS, AHEAD_DAYS = 45, 21  # running = start sew from 45 days back to 21 days ahead, not End pack
+STATUS = {"chua_may": "Chưa may", "dang_may": "Đang may", "may_xong": "May xong"}
 ITEM = re.compile(r"[0-9A-Z]{9,10}\.[A-Z]\d{4}")
 
 
@@ -51,10 +54,26 @@ def _mau(jo: list) -> str:
     return jo[4] if len(jo) > 4 else ""
 
 
+def _more(jo: list) -> dict:
+    return {"mau": _mau(jo), "trang_thai": STATUS.get(jo[5], "") if len(jo) > 5 else "", "nguon": jo[6] if len(jo) > 6 else "plan"}
+
+
+def running_orders(src: dict, today: date) -> dict:
+    """Orders of the bảng tiến độ (cartons push, already merged with the weekly plan) for n8n: the running ones
+    (not End pack, start sew in the window) and every JO it knows, so n8n keeps a plan-only JO only when unknown here."""
+    lo, hi = (today - timedelta(days=BACK_DAYS)).isoformat(), (today + timedelta(days=AHEAD_DAYS)).isoformat()
+    run, known = [], set()
+    for o in src.get("don", []):
+        known.add(o["jo"])
+        if o["trang_thai"] != "xong" and o.get("start") and lo <= o["start"] <= hi:
+            run.append({"jo": o["jo"], "line": str(o["line"]), "start": o["start"], "buyer": o.get("buyer") or "", "mau": o.get("mau") or [], "trang_thai": o["trang_thai"]})
+    return {"chay": run, "bang": sorted(known)}
+
+
 def _row(src: dict, g: list) -> dict:
     jo, ma = src["jo"][g[0]], src["ma"][g[1]]
     return {
-        "line": jo[1], "jo": jo[0], "mau": _mau(jo), "start": jo[2], "buyer": jo[3], "ma": g[1], "nhom": ma[0], "mo_ta": ma[1], "dvt": ma[2],
+        "line": jo[1], "jo": jo[0], **_more(jo), "start": jo[2], "buyer": jo[3], "ma": g[1], "nhom": ma[0], "mo_ta": ma[1], "dvt": ma[2],
         "ton_ma": ma[3], "loai_gan": g[2], "gan": g[3], "cap": g[4], "tang": g[5], "ngay_tang": g[6],
     }
 
@@ -62,7 +81,7 @@ def _row(src: dict, g: list) -> dict:
 def summary(src: dict, today: date) -> dict:
     """One line per JO + the items added in the last NEW_DAYS days."""
     since = (today - timedelta(days=NEW_DAYS - 1)).isoformat()
-    per = [{"line": j[1], "jo": j[0], "mau": _mau(j), "start": j[2], "buyer": j[3], "so_ma": 0, "moi": 0} for j in src["jo"]]
+    per = [{"line": j[1], "jo": j[0], **_more(j), "start": j[2], "buyer": j[3], "so_ma": 0, "moi": 0} for j in src["jo"]]
     new = []
     for g in src["gan"]:
         per[g[0]]["so_ma"] += 1

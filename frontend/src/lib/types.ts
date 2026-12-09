@@ -618,6 +618,8 @@ export interface TrimAssignJo {
   line: string;
   jo: string;
   mau: string;
+  trang_thai: string; // Chưa may / Đang may / May xong (bảng tiến độ), "" for old pushes
+  nguon: string; // "bang" = line from the bảng tiến độ, "plan" = weekly plan only
   start: string;
   buyer: string;
   so_ma: number;
@@ -628,6 +630,8 @@ export interface TrimAssignRow {
   line: string;
   jo: string;
   mau: string;
+  trang_thai: string; // Chưa may / Đang may / May xong (bảng tiến độ), "" for old pushes
+  nguon: string; // "bang" = line from the bảng tiến độ, "plan" = weekly plan only
   start: string;
   buyer: string;
   ma: string;

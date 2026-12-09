@@ -7,7 +7,7 @@ from app.database import get_db
 from app.deps import local_now, local_today, require_dashboard_viewer
 from app.models import User
 from app.routers.labels import _check_key
-from app.services import trim_assign
+from app.services import cartons, trim_assign
 
 router = APIRouter(prefix="/api/trim-assign", tags=["trim-assign"])
 
@@ -21,6 +21,17 @@ def ingest(payload: dict = Body(...), x_label_key: str | None = Header(default=N
     trim_assign.save(db, payload, local_now().replace(tzinfo=None))
     db.commit()
     return {"jo": len(payload["jo"]), "dong": len(payload["gan"])}
+
+
+@router.get("/jos", include_in_schema=False)
+def running_orders(x_label_key: str | None = Header(default=None), db: Session = Depends(get_db)):
+    """For n8n: orders per JO + line from the bảng tiến độ (the carton push from Duy's PC), so line / colour /
+    status come from the trackers rather than the weekly plan (Duy 09/12: plans change, the trackers are right)."""
+    _check_key(x_label_key)
+    src = cartons.load(db)
+    if not src:
+        raise HTTPException(status_code=404, detail="Chưa có dữ liệu bảng tiến độ")
+    return trim_assign.running_orders(src, local_today()) | {"gui_luc": src.get("gui_luc")}
 
 
 def _src(db: Session) -> dict:

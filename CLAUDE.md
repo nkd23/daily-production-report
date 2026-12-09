@@ -66,7 +66,8 @@ Pack-cut ≠ 0, hoặc đã có Cut mà chưa có Sew. Có "Đóng đơn" tay, r
 (Manager/Finishing), sửa Late (Finishing).
 
 **PL gán JO** (`services/trim_assign.py`): n8n (workflow "Phụ liệu gán JO", 2 tiếng/lần)
-đọc API kho SM_ASSIGN cho JO Start sew -45..+21 ngày, đẩy `/api/trim-assign/ingest`
+lấy JO đang chạy theo **bảng tiến độ** (`GET /api/trim-assign/jos` = đơn của tab Thùng;
+JO bảng chưa có thì theo plan), Start sew -45..+21 ngày, đọc API kho SM_ASSIGN, đẩy `/api/trim-assign/ingest`
 (khoá X-Label-Key); lưu nén trong zalo_state. ERP gán theo JO, **không có màu**. Trang
 Phụ liệu thiếu thêm cột "ERP đang gán" (khớp mã đầy đủ + JO của dòng).
 

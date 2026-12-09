@@ -11,6 +11,8 @@ import type { TrimAssignJo, TrimAssignRow, TrimAssignView } from "@/lib/types";
 
 const VIEWS: Record<string, [string, (j: TrimAssignJo) => boolean]> = {
   het: ["Mọi JO đang chạy", () => true],
+  dang: ["JO đang may", (j) => j.trang_thai === "Đang may"],
+  chua: ["JO chưa vào may", (j) => j.trang_thai === "Chưa may"],
   trong: ["JO chưa gán phụ liệu nào", (j) => j.so_ma === 0],
   moi: ["JO có phụ liệu mới add", (j) => j.moi > 0],
 };
@@ -115,18 +117,18 @@ function TrimAssignContent() {
 
   const words = q.toLowerCase().split(/\s+/);
   const jos = data.jo
-    .filter((j) => VIEWS[view][1](j) && words.every((w) => `${j.jo} line ${j.line} ${j.buyer} ${j.mau}`.toLowerCase().includes(w)))
+    .filter((j) => VIEWS[view][1](j) && words.every((w) => `${j.jo} line ${j.line} ${j.buyer} ${j.mau} ${j.trang_thai}`.toLowerCase().includes(w)))
     .sort((a, b) => lineNo(a.line) - lineNo(b.line) || a.start.localeCompare(b.start) || a.jo.localeCompare(b.jo));
   const count = (k: string) => data.jo.filter(VIEWS[k][1]).length;
 
   return (
     <PageShell
       title="Phụ liệu gán JO"
-      description={`Phụ liệu ERP đang gán cho các JO có Start sew từ 45 ngày trước tới 21 ngày tới. ERP gán theo JO, không theo màu: JO nhiều màu thì mã gán chung cả JO. Kho chỉ báo mã còn tồn: mã đã phát hết sẽ không hiện. Đọc kho lúc ${data.luc ?? "–"}, plan ${data.plan ?? "–"}.`}
+      description={`Phụ liệu ERP đang gán cho các JO chưa End pack có Start sew từ 45 ngày trước tới 21 ngày tới; line, Start sew, trạng thái theo bảng tiến độ (JO chưa có trong bảng thì theo plan). ERP gán theo JO, không theo màu: JO nhiều màu thì mã gán chung cả JO. Kho chỉ báo mã còn tồn: mã đã phát hết sẽ không hiện. Đọc kho lúc ${data.luc ?? "–"}, plan ${data.plan ?? "–"}.`}
     >
       <ProgressTabs />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="JO đang chạy" value={num(data.jo.length)} sub="theo plan tuần" icon={ClipboardList} />
+        <StatCard label="JO đang chạy" value={num(data.jo.length)} sub="theo bảng tiến độ + plan" icon={ClipboardList} />
         <StatCard label="Chưa gán gì" value={num(count("trong"))} sub="JO không có mã nào đang gán" tone="warning" icon={PackageX} />
         <StatCard label="Mới add" value={num(data.moi_add.length)} sub={`mã tăng số gán trong ${data.so_ngay_moi} ngày qua`} tone="success" icon={PackagePlus} />
         <StatCard label="Cập nhật" value={data.luc ? `${data.luc.slice(11, 16)} ${ddmm(data.luc.slice(0, 10))}` : "–"} sub="n8n đọc kho 2 tiếng/lần" icon={RefreshCw} />
@@ -191,7 +193,7 @@ function TrimAssignContent() {
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-surface-muted">
               <tr>
-                {["", "Line", "JO", "Màu của JO (plan)", "Start sew", "Buyer", "Số mã đang gán", "Mới add"].map((t) => (
+                {["", "Line", "JO", "Màu của JO", "Start sew", "Trạng thái", "Buyer", "Số mã đang gán", "Mới add"].map((t) => (
                   <th key={t} className={`${TH} ${t.startsWith("Số") || t === "Mới add" ? "text-right" : "text-left"}`}>
                     {t}
                   </th>
@@ -203,7 +205,14 @@ function TrimAssignContent() {
                 <Fragment key={j.jo}>
                   <tr onClick={() => toggle(j.jo)} className={`cursor-pointer hover:bg-primary-soft/40 ${j.so_ma === 0 ? "bg-warning-soft/50" : ""}`}>
                     <td className={`${TD} w-6 text-muted`}>{open === j.jo ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
-                    <td className={TD}>{j.line || "–"}</td>
+                    <td className={TD}>
+                      {j.line || "–"}
+                      {j.nguon === "plan" ? (
+                        <span className="block text-xs text-muted" title="JO chưa có trong bảng tiến độ: line lấy theo plan tuần">
+                          theo plan
+                        </span>
+                      ) : null}
+                    </td>
                     <td className={TD}>
                       <button type="button" className="text-left font-semibold" aria-expanded={open === j.jo}>
                         {j.jo}
@@ -211,13 +220,14 @@ function TrimAssignContent() {
                     </td>
                     <td className={`${TD} max-w-[18rem] text-xs`}>{j.mau || "–"}</td>
                     <td className={`${TD} whitespace-nowrap`}>{ddmm(j.start)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{j.trang_thai ? <Badge tone={j.trang_thai === "Đang may" ? "primary" : "default"}>{j.trang_thai}</Badge> : "–"}</td>
                     <td className={TD}>{j.buyer}</td>
                     <td className={`${TD} ${NUM}`}>{j.so_ma ? num(j.so_ma) : <Badge tone="warning">Chưa gán</Badge>}</td>
                     <td className={`${TD} ${NUM}`}>{j.moi ? <Badge tone="success">+{j.moi} mã</Badge> : ""}</td>
                   </tr>
                   {open === j.jo ? (
                     <tr>
-                      <td colSpan={8} className="bg-surface-muted/40 p-0">
+                      <td colSpan={9} className="bg-surface-muted/40 p-0">
                         {!items[j.jo] ? (
                           <p className="px-4 py-3 text-sm text-muted">Đang tải...</p>
                         ) : items[j.jo].length ? (
