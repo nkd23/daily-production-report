@@ -589,6 +589,8 @@ export interface TrimShortage {
   canh_bao: string;
   so_ngay: number | null;
   don_xong: boolean;
+  // What the ERP has assigned of this item to these JO now (PL gán JO push); null = no full item code / no push yet.
+  erp_gan?: number | null;
 }
 
 export interface ShortageView {
@@ -609,4 +611,42 @@ export interface ShortageChange {
   truong: string;
   cu: string | null;
   moi: string | null;
+}
+
+// Phụ liệu ERP đã gán cho JO (backend/app/services/trim_assign.py).
+export interface TrimAssignJo {
+  line: string;
+  jo: string;
+  mau: string;
+  start: string;
+  buyer: string;
+  so_ma: number;
+  moi: number;
+}
+
+export interface TrimAssignRow {
+  line: string;
+  jo: string;
+  mau: string;
+  start: string;
+  buyer: string;
+  ma: string;
+  nhom: string;
+  mo_ta: string;
+  dvt: string;
+  ton_ma: number;
+  loai_gan: string;
+  gan: number;
+  cap: number;
+  tang: number;
+  ngay_tang: string;
+}
+
+export interface TrimAssignView {
+  luc: string | null;
+  plan: string | null;
+  gui_luc: string | null;
+  so_ngay_moi: number;
+  jo: TrimAssignJo[];
+  moi_add: TrimAssignRow[];
 }

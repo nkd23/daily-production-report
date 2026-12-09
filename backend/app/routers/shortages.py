@@ -10,7 +10,7 @@ from app.deps import local_now, local_today, require_dashboard_viewer, require_f
 from app.models import TrimShortage, TrimShortageChange, User, UserRole
 from app.routers.cartons import XLSX
 from app.routers.labels import _check_key
-from app.services import cartons, shortages
+from app.services import cartons, shortages, trim_assign
 
 router = APIRouter(prefix="/api/shortages", tags=["shortages"])
 
@@ -42,6 +42,7 @@ def list_shortages(db: Session = Depends(get_db), user: User = Depends(require_d
     rows, packed = shortages.list_rows(db, today), cartons.packed_jos(cartons.load(db))
     for r in rows:
         r["don_xong"] = bool(r["ds_jo"]) and all(j in packed for j in r["ds_jo"])
+    trim_assign.for_shortages(trim_assign.load(db), rows)
     return {"rows": rows, "loai": shortages.TYPES, "hom_nay": today.isoformat(), "can_edit": user.role in (UserRole.sep, UserRole.finishing)}
 
 

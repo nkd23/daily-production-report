@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import PLACEHOLDER_SECRET_PREFIXES, get_settings
 from app.database import SessionLocal
-from app.routers import auth, cartons, close_order, dashboard, export, labels, lines, progress, reports, shortages, targets, users, zalo
+from app.routers import auth, cartons, close_order, dashboard, export, labels, lines, progress, reports, shortages, targets, trim_assign, users, zalo
 from app.services.retention import purge_old_reports
 
 settings = get_settings()
@@ -76,6 +76,7 @@ app.include_router(zalo.router)
 app.include_router(labels.router)
 app.include_router(cartons.router)
 app.include_router(shortages.router)
+app.include_router(trim_assign.router)
 
 
 @app.get("/api/health")

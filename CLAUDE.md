@@ -65,6 +65,11 @@ một người phụ trách, tên người lấy từ tên file). Hiện đơn k
 Pack-cut ≠ 0, hoặc đã có Cut mà chưa có Sew. Có "Đóng đơn" tay, remark EX/FIN, sửa số
 (Manager/Finishing), sửa Late (Finishing).
 
+**PL gán JO** (`services/trim_assign.py`): n8n (workflow "Phụ liệu gán JO", 2 tiếng/lần)
+đọc API kho SM_ASSIGN cho JO Start sew -45..+21 ngày, đẩy `/api/trim-assign/ingest`
+(khoá X-Label-Key); lưu nén trong zalo_state. ERP gán theo JO, **không có màu**. Trang
+Phụ liệu thiếu thêm cột "ERP đang gán" (khớp mã đầy đủ + JO của dòng).
+
 **Close order** (`services/close_order.py`, docstring đầu file là chuẩn):
 - Gom theo (Line, JO); số lượng cộng các màu; chỉ tính khi **mọi màu** có End Sew.
 - Đơn thuộc **tuần (thứ 2–thứ 7) chứa End Sew của màu cuối**.

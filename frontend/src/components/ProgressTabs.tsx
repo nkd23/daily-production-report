@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// "Tiến độ" holds four views under one menu item (the top menu has no room
-// for another entry): running orders, Close order, cartons, missing trims.
+// "Tiến độ" holds five views under one menu item (the top menu has no room
+// for another entry): running orders, Close order, cartons, missing trims, trims the ERP assigned per JO.
 const TABS = [
   { href: "/tien-do", label: "Đơn đang chạy" },
   { href: "/tien-do/close-order", label: "Close order" },
   { href: "/tien-do/thung", label: "Thùng" },
   { href: "/tien-do/phu-lieu", label: "Phụ liệu thiếu" },
+  { href: "/tien-do/pl-gan-jo", label: "PL gán JO" },
 ];
 
 export function ProgressTabs() {

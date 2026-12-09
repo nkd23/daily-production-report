@@ -19,6 +19,8 @@ import type {
   ShortageChange,
   ShortageOptions,
   ShortageView,
+  TrimAssignRow,
+  TrimAssignView,
   User,
   UserRole,
   WeeklyResponse,
@@ -156,6 +158,9 @@ export const api = {
 
   getCartons: () => request<CartonView | null>("/api/cartons"),
   getShortages: () => request<ShortageView>("/api/shortages"),
+  getTrimAssign: () => request<TrimAssignView | null>("/api/trim-assign"),
+  getTrimAssignJo: (jo: string) => request<TrimAssignRow[]>(`/api/trim-assign/jo/${encodeURIComponent(jo)}`),
+  searchTrimAssign: (q: string) => request<TrimAssignRow[]>(`/api/trim-assign/search?q=${encodeURIComponent(q)}`),
   getShortageOptions: () => request<ShortageOptions>("/api/shortages/options"),
   getShortageHistory: (id: number) => request<ShortageChange[]>(`/api/shortages/${id}/history`),
   createShortages: (rows: object[]) => request<{ so: number }>("/api/shortages", { method: "POST", body: JSON.stringify(rows) }),

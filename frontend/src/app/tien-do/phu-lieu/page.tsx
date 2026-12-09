@@ -181,8 +181,8 @@ function ShortageContent() {
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-surface-muted">
               <tr>
-                {["Ngày báo", "Line", "JO", "Màu", "Loại", "Code PL", "Thiếu", "Còn thiếu", "Người báo", "Ngày cần", "PPC phản hồi", "Dự kiến về", "Trạng thái"].map((t) => (
-                  <th key={t} className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-muted ${t === "Thiếu" || t === "Còn thiếu" ? "text-right" : "text-left"}`}>
+                {["Ngày báo", "Line", "JO", "Màu", "Loại", "Code PL", "Thiếu", "Còn thiếu", "ERP đang gán", "Người báo", "Ngày cần", "PPC phản hồi", "Dự kiến về", "Trạng thái"].map((t) => (
+                  <th key={t} className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-muted ${t === "Thiếu" || t === "Còn thiếu" || t === "ERP đang gán" ? "text-right" : "text-left"}`}>
                     {t}
                   </th>
                 ))}
@@ -203,6 +203,9 @@ function ShortageContent() {
                   <td className={`${TD} max-w-[10rem] break-words`}>{r.code || "–"}</td>
                   <td className={`${TD} ${NUM}`}>{num(r.sl_thieu)}</td>
                   <td className={`${TD} ${NUM} font-semibold`}>{num(r.con_thieu)}</td>
+                  <td className={`${TD} ${NUM}`} title="Số ERP đang gán mã này cho JO này (tab PL gán JO, cập nhật 2 tiếng/lần). – = dòng không ghi đủ mã PL.">
+                    {r.erp_gan == null ? "–" : num(r.erp_gan)}
+                  </td>
                   <td className={TD}>{r.nguoi_bao || "–"}</td>
                   <td className={`${TD} whitespace-nowrap`}>{r.can_luon ? "Cần luôn" : ddmm(r.ngay_can)}</td>
                   <td className={`${TD} min-w-[8rem] max-w-[11rem]`}>{r.noi_dung_ph}</td>
