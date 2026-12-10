@@ -469,12 +469,16 @@ def item_out(item: CloseOrderItem, lines: dict[str, Line], today: date, holidays
 
 def effective_pack(item: CloseOrderItem) -> tuple[int | None, int | None]:
     """(Pack, Pack-Cut) after Finishing's corrections: a corrected Pack makes
-    Pack-Cut = Pack - Cut; a Pack-Cut typed while Cut is unknown stands alone."""
+    Pack-Cut = Pack - Cut; a Pack-Cut typed while Cut is unknown stands alone.
+    An order with an End Pack is closed: its Pack-Cut is 0 unless Finishing
+    typed one by hand."""
     pack = item.pack_qty_override if item.pack_qty_override is not None else item.pack_qty
     if item.pack_qty_override is not None and item.cut_qty is not None:
         return pack, pack - item.cut_qty
     if item.pack_cut_override is not None:
         return pack, item.pack_cut_override
+    if effective_dates(item)[1] and item.pack_cut is not None:
+        return pack, 0
     return pack, item.pack_cut
 
 
