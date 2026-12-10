@@ -108,17 +108,54 @@ def search(src: dict, q: str, limit: int = 300) -> list[dict]:
     return [_row(src, g) for g in src["gan"] if g[1] in hit][:limit]
 
 
-def for_shortages(src: dict | None, rows: list[dict]) -> None:
-    """Adds erp_gan to each Phụ liệu thiếu row: what the ERP has assigned of its item(s) to its JO(s) right now.
-    None = the row names no full item code, or there is no push yet."""
+def for_shortages(src: dict | None, rows: list[dict]) -> dict | None:
+    """"Cảnh báo theo dữ liệu kho" of the Phụ liệu thiếu page, kept apart from what Finishing typed (Duy 10/12: the
+    warehouse source is not verified yet, so it must never look like a checked number nor change a row's status).
+    One entry per open row (not Đủ, order not packed):
+      ket_qua "add_sau"   = the ERP increased this item for this JO on / after the day the shortage was reported
+              "co_gan"    = assigned, but no increase since the report
+              "khong_thay"= the JO is in the warehouse data but this item is not listed (not added, or already issued)
+              "ngoai"     = the JO is not in the warehouse data (outside the start sew window, or finished)
+              "khong_ma"  = the row has no full item code (e.g. 7200020070.A0001), nothing to compare
+    None = no push yet."""
     if not src:
-        return
-    ix = {j[0]: i for i, j in enumerate(src["jo"])}
-    by = {}
+        return None
+    ix: dict[str, list[int]] = {}
+    for i, j in enumerate(src["jo"]):
+        ix.setdefault(j[0], []).append(i)
+    by: dict[tuple, dict] = {}
     for g in src["gan"]:
         k = (g[0], g[1])
-        by[k] = by.get(k, 0) + g[3]
+        e = by.setdefault(k, {"gan": 0, "tang": 0, "ngay_tang": None})
+        e["gan"] += g[3] or 0
+        if g[6] and (e["ngay_tang"] is None or g[6] > e["ngay_tang"]):
+            e["ngay_tang"], e["tang"] = g[6], g[5] or 0
+        elif g[6] and g[6] == e["ngay_tang"]:
+            e["tang"] += g[5] or 0
+    out = []
     for r in rows:
-        codes = ITEM.findall((r.get("code") or "").upper())
-        jos = [ix[j] for j in r.get("ds_jo") or [] if j in ix]
-        r["erp_gan"] = sum(by.get((j, c), 0) for j in jos for c in codes) if codes and jos else None
+        if r["trang_thai"] == "Đủ" or r.get("don_xong"):
+            continue
+        codes = sorted(set(ITEM.findall((r.get("code") or "").upper())))
+        jos = [j for j in r.get("ds_jo") or []]
+        item = {"id": r["id"], "line": r.get("line"), "jo": r.get("jo"), "loai": r.get("loai"), "code": r.get("code"),
+                "con_thieu": r.get("con_thieu"), "ngay_bao": r.get("ngay_bao"), "gan": None, "tang": None, "ngay_tang": None, "mo_ta": None}
+        known = [i for j in jos for i in ix.get(j, [])]
+        if not codes:
+            item["ket_qua"] = "khong_ma"
+        elif not known:
+            item["ket_qua"] = "ngoai"
+        else:
+            hits = [by[(j, c)] for j in known for c in codes if (j, c) in by]
+            if not hits:
+                item["ket_qua"] = "khong_thay"
+            else:
+                item["gan"] = sum(h["gan"] for h in hits)
+                last = max((h["ngay_tang"] for h in hits if h["ngay_tang"]), default=None)
+                item["ngay_tang"], item["tang"] = last, sum(h["tang"] for h in hits if last and h["ngay_tang"] == last)
+                item["ket_qua"] = "add_sau" if last and r.get("ngay_bao") and last >= r["ngay_bao"] else "co_gan"
+            item["mo_ta"] = "; ".join(src["ma"][c][1] for c in codes if c in src["ma"]) or None
+        out.append(item)
+    order = {"add_sau": 0, "khong_thay": 1, "co_gan": 2, "ngoai": 3, "khong_ma": 4}
+    out.sort(key=lambda x: (order[x["ket_qua"]], x["jo"] or "", x["id"]))
+    return {"luc": src.get("luc"), "gui_luc": src.get("gui_luc"), "dong": out}

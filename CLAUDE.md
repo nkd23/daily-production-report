@@ -69,7 +69,9 @@ Pack-cut ≠ 0, hoặc đã có Cut mà chưa có Sew. Có "Đóng đơn" tay, r
 lấy JO đang chạy theo **bảng tiến độ** (`GET /api/trim-assign/jos` = đơn của tab Thùng;
 JO bảng chưa có thì theo plan), Start sew -45..+21 ngày, đọc API kho SM_ASSIGN, đẩy `/api/trim-assign/ingest`
 (khoá X-Label-Key); lưu nén trong zalo_state. ERP gán theo JO, **không có màu**. Trang
-Phụ liệu thiếu thêm cột "ERP đang gán" (khớp mã đầy đủ + JO của dòng).
+Phụ liệu thiếu có phần riêng **"Cảnh báo theo dữ liệu kho" (chưa kiểm chứng)** dưới bảng chính (`trim_assign.for_shortages`,
+khớp mã đầy đủ + JO của dòng chưa đủ): kho có add sau ngày báo / kho không có mã / chưa thấy add thêm / JO ngoài dữ liệu kho.
+Duy 10/12: nguồn kho chưa kiểm chứng -> KHÔNG trộn vào bảng Fin nhập, không đổi số / trạng thái / màu dòng.
 
 **Close order** (`services/close_order.py`, docstring đầu file là chuẩn):
 - Gom theo (Line, JO); số lượng cộng các màu; chỉ tính khi **mọi màu** có End Sew.

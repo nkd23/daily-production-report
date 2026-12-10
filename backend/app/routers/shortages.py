@@ -42,8 +42,8 @@ def list_shortages(db: Session = Depends(get_db), user: User = Depends(require_d
     rows, packed = shortages.list_rows(db, today), cartons.packed_jos(cartons.load(db))
     for r in rows:
         r["don_xong"] = bool(r["ds_jo"]) and all(j in packed for j in r["ds_jo"])
-    trim_assign.for_shortages(trim_assign.load(db), rows)
-    return {"rows": rows, "loai": shortages.TYPES, "hom_nay": today.isoformat(), "can_edit": user.role in (UserRole.sep, UserRole.finishing)}
+    kho = trim_assign.for_shortages(trim_assign.load(db), rows)
+    return {"rows": rows, "kho": kho, "loai": shortages.TYPES, "hom_nay": today.isoformat(), "can_edit": user.role in (UserRole.sep, UserRole.finishing)}
 
 
 @router.get("/options")

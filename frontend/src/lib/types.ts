@@ -589,12 +589,27 @@ export interface TrimShortage {
   canh_bao: string;
   so_ngay: number | null;
   don_xong: boolean;
-  // What the ERP has assigned of this item to these JO now (PL gán JO push); null = no full item code / no push yet.
-  erp_gan?: number | null;
+}
+
+// "Cảnh báo theo dữ liệu kho" (backend trim_assign.for_shortages): kept apart from what Finishing typed, source not verified.
+export interface ShortageStockHint {
+  id: number;
+  line: string | null;
+  jo: string | null;
+  loai: string;
+  code: string | null;
+  con_thieu: number;
+  ngay_bao: string | null;
+  ket_qua: "add_sau" | "co_gan" | "khong_thay" | "ngoai" | "khong_ma";
+  gan: number | null;
+  tang: number | null;
+  ngay_tang: string | null;
+  mo_ta: string | null;
 }
 
 export interface ShortageView {
   rows: TrimShortage[];
+  kho: { luc: string | null; gui_luc: string | null; dong: ShortageStockHint[] } | null;
   loai: string[];
   hom_nay: string;
   can_edit: boolean;
