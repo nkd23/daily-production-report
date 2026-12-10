@@ -120,6 +120,10 @@ chia JO mới cho phòng FIN, ghi `OS 2026.xlsx`, đẩy `{tom: {ghi, mail_id, m
 **Phụ liệu thiếu** (08/12, `services/shortages.py`, trang `tien-do/phu-lieu`): thay file Excel TheoDoi_ThieuPL_PPC, cùng cột + quy tắc.
 Finishing và Manager nhập / sửa (kể cả phần PPC phản hồi, add: PPC không vào web), vai trò khác chỉ xem. Phần "Fin báo thiếu" phải đủ
 mọi ô mới sang phần sau; dòng cũ từ Excel (`import_key`) vẫn chốt "Nhận đủ" được. Xoá = ẩn, mọi lần sửa ghi `trim_shortage_changes`.
+Bản chất (Duy 10/12): **Fin stock PL thấy thiếu gấp, ảnh hưởng tiến độ chuyền thì mới nhập** - khác hẳn "PL gán JO" của kho, không trộn.
+Tạm thời Fin vẫn nhập Excel `FINISHING/TheoDoi_ThieuPL_PPC.xlsx`: n8n (ngoài repo, `WebFinishing_n8n/tao_n8n_thieupl.py`) mỗi tiếng
+đẩy file vào `POST /api/shortages/ingest` = `shortages.sync_excel` (thêm dòng mới, cập nhật dòng Fin sửa, ẩn dòng đã xoá; ô đã sửa
+trên web giữ web; < 20 dòng hoặc > 30% dòng biến mất = không ẩn). Nút "Nhập từ Excel" trên trang vẫn chỉ thêm dòng mới.
 
 **Thùng** (08/12, `services/cartons.py`, trang `tien-do/thung`): máy Duy đọc bảng tiến độ + plan + file thùng (ngoài repo:
 `DuAn_CongCu_Duy\WebFinishing_n8n\day_thung_web.py`) rồi đẩy `POST /api/cartons/ingest` (cùng khoá `X-Label-Key`), lưu nén ở

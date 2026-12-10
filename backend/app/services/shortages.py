@@ -255,6 +255,82 @@ def import_excel(db: Session, data: bytes, who: str, now: str) -> dict:
     return {"doc": len(rows), "moi": len(new), "da_co": len(rows) - len(new)}
 
 
+EXCEL_WHO = "Excel (n8n)"
+SYNC_FIELDS = (*FIELDS, *FLAGS)
+
+
+def _same(a, b) -> bool:
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return abs(a - b) < 1e-9
+    return (a if a not in ("",) else None) == (b if b not in ("",) else None)
+
+
+def sync_excel(db: Session, data: bytes, now: str) -> dict:
+    """n8n pushes Fin's Excel (FINISHING/TheoDoi_ThieuPL_PPC.xlsx) every hour while Fin still types there (Duy 10/12):
+    the Excel is the source for its own rows.
+      new row in Excel            -> added
+      row edited in Excel         -> its fields updated, except a field someone changed on the web (the web keeps it)
+      row gone from Excel         -> hidden, unless someone edited it on the web; never when over 30% would go (bad read)
+    A row is matched by import_key (ngày báo, line, JO, màu, code, SL thiếu): changing one of these in Excel = old row hidden + new row.
+    Every change is written to trim_shortage_changes as EXCEL_WHO."""
+    from app.models import TrimShortageChange
+
+    rows = read_excel(io.BytesIO(data))
+    if len(rows) < 20:
+        raise ValueError(f"chỉ đọc được {len(rows)} dòng - nghi đọc sai file, không đồng bộ")
+    have = {r.import_key: r for r in db.scalars(select(TrimShortage).where(TrimShortage.import_key.is_not(None))).all()}
+    web = {}
+    for c in db.scalars(select(TrimShortageChange).where(TrimShortageChange.changed_by != EXCEL_WHO)).all():
+        web.setdefault(c.shortage_id, set()).add(c.field)
+
+    def log(row_id, field, old, new):
+        old, new = (None if v is None else str(int(v)) if isinstance(v, bool) else str(v) for v in (old, new))
+        db.add(TrimShortageChange(shortage_id=row_id, changed_at=now, changed_by=EXCEL_WHO, field=field, old_value=old, new_value=new))
+
+    moi = cap_nhat = an = giu_web = 0
+    seen = set()
+    for d in rows:
+        key = d["import_key"]
+        seen.add(key)
+        row = have.get(key)
+        if row is None:
+            db.add(TrimShortage(**d, created_at=now, created_by=EXCEL_WHO))
+            moi += 1
+            continue
+        edited = web.get(row.id, set())
+        changed = False
+        if row.is_deleted:
+            if "xoa" in edited:  # deleted on the web on purpose: stays deleted
+                continue
+            row.is_deleted = False  # back in the Excel
+            log(row.id, "xoa", True, False)
+            changed = True
+        for f in SYNC_FIELDS:
+            if f not in d or f in edited:
+                giu_web += f in edited and f in d and not _same(getattr(row, f), d[f])
+                continue
+            if not _same(getattr(row, f), d[f]):
+                log(row.id, f, getattr(row, f), d[f])
+                setattr(row, f, d[f])
+                changed = True
+        cap_nhat += changed
+    gone = [r for k, r in have.items() if k not in seen and not r.is_deleted]
+    canh_bao = None
+    live = sum(not r.is_deleted for r in have.values())
+    if live and len(gone) > 0.3 * live:
+        canh_bao = f"{len(gone)} dòng không còn trong Excel (quá 30%) - không ẩn dòng nào, kiểm tra file"
+    else:
+        for r in gone:
+            if web.get(r.id):
+                giu_web += 1
+                continue
+            r.is_deleted = True
+            log(r.id, "xoa", False, True)
+            an += 1
+    db.commit()
+    return {"doc": len(rows), "moi": moi, "cap_nhat": cap_nhat, "an": an, "giu_web": giu_web, "canh_bao": canh_bao}
+
+
 def safe_cell(v):
     return "'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@")) else v
 

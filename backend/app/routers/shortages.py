@@ -74,9 +74,14 @@ def import_excel(data: bytes = Body(..., media_type=XLSX), db: Session = Depends
 
 @router.post("/ingest", include_in_schema=False)
 def ingest_excel(data: bytes = Body(..., media_type=XLSX), x_label_key: str | None = Header(default=None), db: Session = Depends(get_db)):
-    """The same import, sent from Duy's PC with the key of the label pushes."""
+    """n8n (every hour) sends Fin's Excel with the key of the label pushes: full sync, see shortages.sync_excel.
+    The page's own "Nhập từ Excel" button stays add-only (an old copy uploaded by hand must not undo anything)."""
     _check_key(x_label_key)
-    return _import(db, data, "Nhập từ Excel")
+    try:
+        return shortages.sync_excel(db, data, _now())
+    except Exception as e:  # noqa: BLE001 - unreadable file or a read that looks wrong
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Không đồng bộ được file ({type(e).__name__}: {str(e)[:200]})") from None
 
 
 @router.post("", status_code=201)

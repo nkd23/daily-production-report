@@ -75,7 +75,7 @@ function ShortageContent() {
 
   if (!data)
     return (
-      <PageShell title="Phụ liệu thiếu">
+      <PageShell title="Theo dõi phụ liệu thiếu - báo PPC add / Trim shortage tracking - PPC replenishment">
         <ProgressTabs />
         <Card className="p-6 text-sm text-muted">{error || "Đang tải..."}</Card>
       </PageShell>
@@ -92,7 +92,10 @@ function ShortageContent() {
   const people = [...new Set(data.rows.map((r) => r.nguoi_bao))].filter((x): x is string => !!x).sort((a, b) => a.localeCompare(b, "vi"));
 
   return (
-    <PageShell title="Phụ liệu thiếu" description="Đỏ: cần trong 1 ngày tới hoặc đã quá hạn. Vàng: dự kiến về sát hoặc trễ ngày cần.">
+    <PageShell
+      title="Theo dõi phụ liệu thiếu - báo PPC add / Trim shortage tracking - PPC replenishment"
+      description="Phụ liệu thiếu gấp, ảnh hưởng đến tiến độ của chuyền / Urgent trim shortages affecting line progress. Đỏ / Red: cần trong 1 ngày tới hoặc đã quá hạn. Vàng / Yellow: dự kiến về sát hoặc trễ ngày cần."
+    >
       <ProgressTabs />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Cần gấp" value={num(data.rows.filter((r) => r.muc === "do" && !r.don_xong).length)} sub="dòng đỏ, đơn chưa pack xong" tone="danger" icon={TriangleAlert} />

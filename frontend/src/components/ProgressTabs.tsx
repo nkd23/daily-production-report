@@ -9,7 +9,7 @@ const TABS = [
   { href: "/tien-do", label: "Đơn đang chạy" },
   { href: "/tien-do/close-order", label: "Close order" },
   { href: "/tien-do/thung", label: "Thùng" },
-  { href: "/tien-do/phu-lieu", label: "Phụ liệu thiếu" },
+  { href: "/tien-do/phu-lieu", label: "Phụ liệu thiếu / Trim shortage" },
   { href: "/tien-do/pl-gan-jo", label: "PL gán JO" },
 ];
 
