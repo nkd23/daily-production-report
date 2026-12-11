@@ -14,6 +14,7 @@ from app.services.progress import build_view, can_edit_order, ingest, set_overri
 from app.routers.labels import _check_key as check_n8n_key
 from app.services.mes_run import after_mes_run
 from app.services.os_assign import after_os_assign
+from app.services.plan_run import after_plan_run
 from app.services.zalo_alerts import after_progress_ingest, run_safely
 
 router = APIRouter(prefix="/api/progress", tags=["progress"])
@@ -54,6 +55,21 @@ def ingest_mes_run(
     now = local_now().replace(tzinfo=None)
     run_safely(after_mes_run, db, now, payload)
     return {"bang": len(payload.get("bang") or []), "ghi": bool((payload.get("tom") or {}).get("ghi"))}
+
+
+@router.post("/plan-run", include_in_schema=False)
+def ingest_plan_run(
+    payload: dict = Body(...),
+    x_label_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """Called by n8n after "Cập nhật PLAN tuần vào bảng tiến độ" (4:00 Saturday).
+    Same key as the label pushes."""
+    check_n8n_key(x_label_key)
+    now = local_now().replace(tzinfo=None)
+    run_safely(after_plan_run, db, now, payload)
+    tom = payload.get("tom") or {}
+    return {"bang": len(payload.get("bang") or []), "che_do": tom.get("che_do")}
 
 
 @router.post("/os-assign", include_in_schema=False)
