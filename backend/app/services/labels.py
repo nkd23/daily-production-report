@@ -33,6 +33,8 @@ KEY_DUE = "labels:due"
 KEY_ORDERS = "labels:orders"
 KEY_MUJI = "labels:muji:orders"
 KEY_MUJI_DUE = "labels:muji:due"
+KEY_MUJI_SBD = "labels:muji:sbd_sent"
+SBD_LIMIT = 15
 PER_OWNER_LIMIT = 8
 NO_OWNER = "Chưa rõ người phụ trách"
 LEVEL_ORDER = {"QUÁ HẠN": 0, "HÔM NAY": 1, "SẮP HẠN": 2}
@@ -130,6 +132,20 @@ def muji_due_text(due: list[dict], today: date) -> str | None:
     return "\n\n".join(blocks)
 
 
+def muji_sbd_text(items: list[dict]) -> str | None:
+    """Problems in the 'SBĐ MUJI' size-split files, worded for the people who upload them."""
+    if not items:
+        return None
+    lines = [f"📄 File chia size MUJI (thư mục SBĐ MUJI) cần sửa - máy chưa đặt tem được ({len(items)}):"]
+    for o in items[:SBD_LIMIT]:
+        who = f" [{o['nguoi_phu_trach']}]" if o.get("nguoi_phu_trach") else ""
+        lines.append(f"• {str(o.get('tin') or '')[:300]}{who}")
+    if len(items) > SBD_LIMIT:
+        lines.append(f"… và {len(items) - SBD_LIMIT} mục nữa")
+    lines.append("Sửa file xong thì lượt sau (mỗi tiếng 9h30-16h30) máy tự đặt.")
+    return "\n".join(lines)
+
+
 def new_srn_text(new_srn: list[dict], kind: str = "in tem", limit: int = 30) -> str | None:
     if not new_srn:
         return None
@@ -164,10 +180,20 @@ def ingest_muji(db: Session, payload, now: datetime) -> dict:
     return {"orders": len(payload.orders), "due": len(payload.due), "new_srn": len(payload.new_srn)}
 
 
-def after_muji_ingest(db: Session, now: datetime, new_srn: list[dict]) -> None:
+def after_muji_ingest(db: Session, now: datetime, new_srn: list[dict], sbd: list[dict] | None = None) -> None:
     text = new_srn_text(new_srn, "tem MUJI", limit=60)
     if text:
         post(db, text)
+    # SBĐ file problems: posted at once (any run, any day), each problem once while it lasts.
+    # Only the problems of this run are kept, so a fixed problem that comes back is posted again.
+    current = {str(o["khoa"]): str(o.get("tin") or "") for o in (sbd or []) if o.get("khoa")}
+    sent = _load(db, KEY_MUJI_SBD, {})
+    fresh = [o for o in (sbd or []) if o.get("khoa") and sent.get(str(o["khoa"])) != current[str(o["khoa"])]]
+    text = muji_sbd_text(fresh)
+    if text:
+        post(db, text)
+    if current != sent:
+        state_set(db, KEY_MUJI_SBD, json.dumps(current, ensure_ascii=False), now)
     today = now.date()
     warn_line_changes(db, now)
     key = f"labels:muji:due:{today.isoformat()}"

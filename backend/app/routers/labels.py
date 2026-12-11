@@ -24,6 +24,8 @@ class LabelIngest(BaseModel):
     # Rows of the warehouse carton-label table (SRN CTN, made by n8n or by hand),
     # to warn when their line is no longer the plan line.
     ctn_rows: list[dict] = Field(default_factory=list, max_length=20000)
+    # MUJI only: problems in the 'SBĐ MUJI' size-split files, posted to Zalo at once.
+    sbd: list[dict] = Field(default_factory=list, max_length=500)
 
 
 class CartonIngest(BaseModel):
@@ -69,7 +71,7 @@ def ingest_muji_labels(
     now = local_now().replace(tzinfo=None)
     result = ingest_muji(db, payload, now)
     db.commit()
-    run_safely(after_muji_ingest, db, now, payload.new_srn)
+    run_safely(after_muji_ingest, db, now, payload.new_srn, payload.sbd)
     return result
 
 
