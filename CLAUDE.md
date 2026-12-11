@@ -101,7 +101,7 @@ danh sách cần đặt theo người, và báo mỗi lần công cụ tự đ�
 thư mục `PrePKL CT - NEW` - `can_dat` / `da_dat` / `can_xem` -> bot đăng 1 tin; lưu `labels:cartons`.
 `POST /api/labels/muji` (cùng khoá, 08/12): n8n 9h30 đặt tem MUJI rồi đẩy `new_srn` / `due` (chỉ mục không tự đặt được, lý do ở `can_xem`) / `orders`;
 lưu `labels:muji:*`, bot đăng SRN vừa đặt mỗi lần, mục cần xem 1 lần/ngày, lệnh `tem` gồm cả MUJI.
-`sbd` (11/12): lỗi file chia size trong FINISHING\SBĐ MUJI (số vượt đơn + over, line may chung chưa có file, file sai mẫu), lời dễ hiểu kèm tên file;
+`sbd` (11/12): lỗi file chia size trong FINISHING\SBĐ MUJI (line may chung chưa có file, file sai mẫu, không rõ JAN assort; số SBĐ là chuẩn, không so với Assort), lời dễ hiểu kèm tên file;
 bot đăng ngay lượt phát hiện, mỗi lỗi 1 lần khi còn tồn tại (`labels:muji:sbd_sent` = lỗi của lượt mới nhất).
 **Tem về sai line** (02/12): plan đổi line sau khi đã đặt tem -> tem vẫn về line cũ. Sau mỗi lần ingest
 (tem thường + tem thùng) bot so: đơn có `can_xem` "tem đặt cho line X, plan giờ ở line Y" và SRN tem thùng
